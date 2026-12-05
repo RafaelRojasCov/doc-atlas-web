@@ -18,16 +18,16 @@ import {
   Workflow,
   X,
 } from 'lucide-react'
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { FOLDER_LABEL, FOLDER_ORDER } from '../core/queries.ts'
-import { addProjectFromFiles, ensureAccess, forgetProject, openFolder } from '../source/index.ts'
+import { ensureAccess, forgetProject } from '../source/index.ts'
+import { useFolderOpener } from './FolderOpener.tsx'
 import { hrefFor, useStore, type View } from '../state/store.tsx'
 
 export function Sidebar() {
   const { model, route, projects, goProject, setPaletteOpen, reload, theme, toggleTheme, visited, refreshProjects } = useStore()
   const [open, setOpen] = useState<Record<string, boolean>>({ product: true, architecture: true, domain: true })
   const [menu, setMenu] = useState(false)
-  const fileInput = useRef<HTMLInputElement>(null)
 
   const folders = useMemo(() => {
     if (!model) return []
@@ -38,11 +38,12 @@ export function Sidebar() {
 
   const addProject = async () => {
     setMenu(false)
-    const p = await openFolder(fileInput.current)
-    if (!p) return
+    folder.open()
+  }
+  const folder = useFolderOpener(async (p) => {
     await refreshProjects()
     goProject(p.name)
-  }
+  })
 
   return (
     <aside className="flex w-72 shrink-0 flex-col border-r border-zinc-200 bg-white/70 dark:border-zinc-800/80 dark:bg-zinc-900/40">
@@ -115,19 +116,7 @@ export function Sidebar() {
             </motion.div>
           )}
         </AnimatePresence>
-        <input
-          ref={fileInput}
-          type="file"
-          className="hidden"
-          webkitdirectory=""
-          onChange={async (e) => {
-            if (!e.target.files) return
-            const p = await addProjectFromFiles(e.target.files)
-            e.target.value = ''
-            await refreshProjects()
-            if (p) goProject(p.name)
-          }}
-        />
+        {folder.ui}
       </div>
 
       <div className="flex gap-1.5 p-3 pb-1">

@@ -27,12 +27,20 @@ El flujo típico:
 
 También abre cualquier otra carpeta de Markdown, aunque la trazabilidad brilla con esa estructura.
 
-## Privacidad
+## Privacidad y modo sin conexión
 
 Todo ocurre en tu navegador. Los archivos se leen localmente y **no se suben a ningún servidor**, y la
 app nunca escribe en la carpeta. Las disposiciones del lienzo y los diagramas editados se guardan en el
 almacenamiento local del navegador. La única conexión externa es opcional: el editor de draw.io
 (`embed.diagrams.net`) se carga solo si pulsas «Abrir en draw.io».
+
+- **El diálogo dice «subir», pero no se sube nada.** Al elegir una carpeta, Safari y Firefox usan su texto
+  genérico de formularios («¿Subir N archivos?») y Chrome pregunta si el sitio puede «ver los archivos».
+  En ambos casos la página solo obtiene permiso de lectura dentro del navegador. Doc Atlas lo explica
+  antes de abrir el diálogo, y puedes comprobarlo en la pestaña *Network* de las herramientas de desarrollo.
+- **Funciona offline.** Un service worker guarda la app completa en la primera visita; después abre sin
+  internet. En Chrome y Edge también se puede **instalar** como app (icono de instalar en la barra de direcciones).
+- **Sin depender de la web:** clona el repositorio y ejecuta `pnpm install && pnpm dev` para usarla en local.
 
 ## Abrir una carpeta
 

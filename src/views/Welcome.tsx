@@ -1,21 +1,17 @@
 import { BookOpenCheck, FolderOpen, Lock, Sparkles } from 'lucide-react'
-import { useRef } from 'react'
-import { addProjectFromFiles, canPickDirectory, DEMO, ensureAccess, openFolder } from '../source/index.ts'
+import { useFolderOpener } from '../components/FolderOpener.tsx'
+import { canPickDirectory, DEMO, ensureAccess } from '../source/index.ts'
 import { useStore } from '../state/store.tsx'
 
 export const SKILL_URL = 'https://github.com/RafaelRojasCov/discovery-architecture-skill'
 
 export function Welcome() {
   const { refreshProjects, goProject, projects } = useStore()
-  const input = useRef<HTMLInputElement>(null)
   const recent = projects.filter((p) => p.kind !== 'demo')
-
-  const open = async () => {
-    const p = await openFolder(input.current)
-    if (!p) return
+  const folder = useFolderOpener(async (p) => {
     await refreshProjects()
     goProject(p.name)
-  }
+  })
 
   return (
     <div className="flex min-h-[80vh] flex-col items-center justify-center px-6 text-center">
@@ -26,7 +22,7 @@ export function Welcome() {
         un lienzo editable. Abre una carpeta con <code>docs/README.md</code> (o la propia carpeta <code>docs/</code>).
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
-        <button onClick={open} className="flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-500">
+        <button onClick={folder.open} className="flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-500">
           <FolderOpen size={16} /> Abrir carpeta
         </button>
         <button
@@ -60,7 +56,7 @@ export function Welcome() {
         <div className="flex gap-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
           <Lock size={15} className="mt-0.5 shrink-0 text-emerald-500" />
           <span>
-            Todo ocurre en tu navegador: los archivos se leen localmente y no se suben a ningún servidor. La app nunca escribe en la carpeta.
+            Todo ocurre en tu navegador: los archivos se leen localmente y no se suben a ningún servidor, aunque el diálogo del navegador diga «subir». Funciona sin conexión y nunca escribe en la carpeta.
             {!canPickDirectory && ' En este navegador la carpeta se olvida al cerrar la pestaña (Chrome y Edge la recuerdan).'}
           </span>
         </div>
@@ -76,19 +72,7 @@ export function Welcome() {
         </div>
       </div>
 
-      <input
-        ref={input}
-        type="file"
-        className="hidden"
-        webkitdirectory=""
-        onChange={async (e) => {
-          if (!e.target.files) return
-          const p = await addProjectFromFiles(e.target.files)
-          e.target.value = ''
-          await refreshProjects()
-          if (p) goProject(p.name)
-        }}
-      />
+      {folder.ui}
     </div>
   )
 }
