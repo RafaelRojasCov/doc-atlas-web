@@ -1,7 +1,7 @@
-import { BookOpenCheck, FolderOpen, Lock, Sparkles } from 'lucide-react'
+import { BookOpenCheck, Clapperboard, FolderOpen, Lock, Sparkles } from 'lucide-react'
 import { useFolderOpener } from '../components/FolderOpener.tsx'
 import { canPickDirectory, DEMO, ensureAccess } from '../source/index.ts'
-import { useStore } from '../state/store.tsx'
+import { hrefFor, useStore } from '../state/store.tsx'
 
 export const SKILL_URL = 'https://github.com/RafaelRojasCov/discovery-architecture-skill'
 
@@ -30,6 +30,12 @@ export function Welcome() {
           className="flex items-center gap-2 rounded-xl border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
         >
           <Sparkles size={16} /> Ver proyecto de ejemplo
+        </button>
+        <button
+          onClick={() => (location.hash = hrefFor(DEMO, 'tour'))}
+          className="flex items-center gap-2 rounded-xl border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+        >
+          <Clapperboard size={16} /> Recorrido de ejemplo
         </button>
       </div>
 

@@ -57,6 +57,7 @@ carpetas ocultas y `node_modules`.
 | Vista | Para qué |
 |---|---|
 | **Inicio** | Estado documentado, ruta de lectura recomendada con progreso, decisiones abiertas y conteo por tipo de ID. |
+| **Hacer recorrido** | Toda la documentación de principio a fin como una serie: actos (del mapa al plan), un capítulo por documento y una escena por sección `##`. Avanza solo a ritmo de lectura o con ← →; espacio pausa, C lista los capítulos, Esc sale, y recuerda dónde quedaste. |
 | **Lector** | Markdown con diagramas Mermaid (zoom y desplazamiento), IDs como chips con vista previa, términos del glosario con su definición, índice lateral y ruta guiada. |
 | **Traza** (clic en cualquier ID) | Definición, cadena `F§ → DEC → BR/FR/NFR → ADR → BL → AC` con profundidad 1–3, laterales y «dónde se explica» con salto a la línea. |
 | **Arquitectura** | Los diagramas del proyecto en orden de lectura (OVERVIEW → C4 → dominio → datos → API). |

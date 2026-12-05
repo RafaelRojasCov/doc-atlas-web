@@ -4,6 +4,7 @@ import {
   BookMarked,
   ChevronDown,
   ChevronRight,
+  Clapperboard,
   CircleCheck,
   FileText,
   FolderOpen,
@@ -131,6 +132,7 @@ export function Sidebar() {
 
       <nav className="space-y-0.5 px-3 py-2">
         <NavItem view="home" icon={<Home size={15} />} label="Inicio" />
+        <NavItem view="tour" icon={<Clapperboard size={15} />} label="Hacer recorrido" />
         <NavItem view="arch" icon={<Network size={15} />} label="Arquitectura" />
         <NavItem view="components" icon={<Blocks size={15} />} label="Componentes" />
         <NavItem view="canvas" icon={<Workflow size={15} />} label="Lienzo" />

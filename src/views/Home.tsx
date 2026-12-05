@@ -1,10 +1,11 @@
 import { motion } from 'motion/react'
-import { ArrowRight, CircleCheck, Circle, CircleDot, Compass, GitBranch, Network, Search } from 'lucide-react'
+import { ArrowRight, CircleCheck, Circle, CircleDot, Clapperboard, Compass, GitBranch, Network, Play, Search } from 'lucide-react'
 import { useMemo } from 'react'
 import { IdChip, StatusBadge } from '../components/chips.tsx'
 import { InlineMd } from '../components/Markdown.tsx'
 import { CHAIN } from '../core/ids.ts'
 import { headerLine } from '../core/queries.ts'
+import { buildSeries, minutes, sceneSeconds } from '../core/series.ts'
 import { useStore } from '../state/store.tsx'
 
 export function HomeView() {
@@ -14,6 +15,11 @@ export function HomeView() {
     const m = new Map<string, number>()
     for (const e of model.entities.values()) if (e.definedIn) m.set(e.family, (m.get(e.family) ?? 0) + 1)
     return m
+  }, [model])
+  const series = useMemo(() => {
+    const acts = model ? buildSeries(model) : []
+    const chapters = acts.flatMap((a) => a.chapters)
+    return { acts: acts.length, chapters: chapters.length, seconds: chapters.reduce((t, c) => t + c.scenes.reduce((x, s) => x + sceneSeconds(s), 0), 0) }
   }, [model])
   const open = useMemo(
     () =>
@@ -46,6 +52,27 @@ export function HomeView() {
           </div>
         )}
       </motion.div>
+
+      <motion.button
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.05 }}
+        onClick={() => go('tour')}
+        className="group mt-6 flex w-full items-center gap-4 overflow-hidden rounded-2xl bg-gradient-to-r from-zinc-950 via-violet-950 to-zinc-900 p-5 text-left text-white shadow-xl ring-1 ring-violet-500/20 transition hover:ring-violet-400/50"
+      >
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white text-zinc-900 shadow-lg transition group-hover:scale-105">
+          <Play size={20} className="translate-x-0.5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2 text-lg font-semibold">
+            <Clapperboard size={17} className="text-amber-300" /> Hacer recorrido
+          </span>
+          <span className="block text-sm text-zinc-300">
+            Toda la documentación de principio a fin, como una serie: {series.acts} actos, {series.chapters} capítulos, unos {minutes(series.seconds)}.
+          </span>
+        </span>
+        <ArrowRight size={18} className="shrink-0 text-zinc-400 transition group-hover:translate-x-1 group-hover:text-white" />
+      </motion.button>
 
       {/* tour */}
       <section className="mt-10">

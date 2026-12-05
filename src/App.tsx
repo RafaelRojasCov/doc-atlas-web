@@ -12,6 +12,7 @@ import { CatalogView } from './views/Catalog.tsx'
 import { ComponentsView } from './views/Components.tsx'
 import { HomeView } from './views/Home.tsx'
 import { ReaderView } from './views/Reader.tsx'
+import { TourView } from './views/Tour.tsx'
 import { TraceView } from './views/Trace.tsx'
 import { Welcome } from './views/Welcome.tsx'
 
@@ -52,6 +53,7 @@ export default function App() {
       components: <ComponentsView key={route.arg} />,
       catalog: <CatalogView />,
       canvas: <CanvasView key={route.arg} />,
+      tour: <TourView />,
     }
     body = views[route.view] ?? <HomeView />
   }

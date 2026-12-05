@@ -4,7 +4,7 @@ import { buildTour, tourSequence, type TourStep } from '../core/queries.ts'
 import type { ProjectModel } from '../core/types.ts'
 import { hasAccess, listProjects, loadDocs, type ProjectRef } from '../source/index.ts'
 
-export type View = 'home' | 'doc' | 'id' | 'arch' | 'components' | 'catalog' | 'canvas'
+export type View = 'home' | 'doc' | 'id' | 'arch' | 'components' | 'catalog' | 'canvas' | 'tour'
 
 export interface Route {
   project: string
