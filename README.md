@@ -4,7 +4,7 @@ Visor interactivo de documentación de **Discovery & Architecture**. Abres una c
 toda su documentación: decisiones, reglas de negocio, requerimientos, ADR, backlog y criterios de
 aceptación, con trazabilidad entre IDs, diagramas Mermaid y un lienzo editable.
 
-**Pruébalo:** https://rafaelrojascov.github.io/doc-atlas-web/ (incluye un proyecto de ejemplo ficticio).
+**Pruébalo:** https://docs-viewer.rafaelrojas.dev/ (incluye un proyecto de ejemplo ficticio).
 
 ## Pensado para el skill `discovery-architecture`
 
@@ -102,7 +102,8 @@ pnpm build     # build estático en dist/
 ```
 
 Stack: React 19, TypeScript, Vite, Tailwind CSS, Motion, Lucide, Mermaid, React Flow y dagre.
-Cada push a `main` publica el sitio en GitHub Pages con `.github/workflows/pages.yml`.
+Cada push a `main` publica el sitio en GitHub Pages con `.github/workflows/pages.yml`, servido en el
+dominio propio `docs-viewer.rafaelrojas.dev` (configurado en Settings → Pages, con un CNAME en el DNS).
 
 El proyecto de ejemplo vive en [`demo/docs/`](demo/docs/README.md) y es completamente ficticio.
 
