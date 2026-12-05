@@ -1,0 +1,378 @@
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  Handle,
+  MarkerType,
+  MiniMap,
+  Position,
+  ReactFlow,
+  ReactFlowProvider,
+  useNodesInitialized,
+  useNodesState,
+  useReactFlow,
+  type Edge,
+  type Node,
+  type NodeProps,
+} from '@xyflow/react'
+import '@xyflow/react/dist/style.css'
+import { ArrowDownUp, ArrowLeftRight, Download, FileText, Hash, LayoutGrid, PenTool, Workflow } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { StatusBadge } from '../components/chips.tsx'
+import { DrawioEditor } from '../components/DrawioEditor.tsx'
+import { fileStem, toDrawio } from '../core/drawio.ts'
+import type { GNode, Graph, GraphDir, Positions } from '../core/graph.ts'
+import { canvasSources, graphFor } from '../core/graphs.ts'
+import { autoLayout, groupBoxes, nodeSize } from '../core/layout.ts'
+import { readWorkspace, saveAs, writeWorkspace } from '../source/workspace.ts'
+import { useStore } from '../state/store.tsx'
+
+type AtlasData = { node: GNode; dir: GraphDir; status?: string; refDoc?: string; refLine?: number }
+type GroupData = { label: string; depth: number; dir: GraphDir }
+
+interface SavedLayout {
+  dir: GraphDir
+  positions: Positions
+}
+
+export function CanvasView() {
+  return (
+    <ReactFlowProvider>
+      <CanvasInner />
+    </ReactFlowProvider>
+  )
+}
+
+function CanvasInner() {
+  const { model, route, go, projects, theme } = useStore()
+  const project = projects.find((p) => p.name === route.project)
+  const key = route.arg || 'modules'
+  const depth = Number(route.params.get('depth') ?? 2)
+  const graph = useMemo(() => (model ? graphFor(model, key, depth) : null), [model, key, depth])
+  const sources = useMemo(() => (model ? canvasSources(model) : []), [model])
+  const stem = fileStem(key)
+  const flow = useReactFlow()
+
+  const [dir, setDir] = useState<GraphDir>('LR')
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node<AtlasData>>([])
+  const [savedAt, setSavedAt] = useState<string | null>(null)
+  const [edited, setEdited] = useState<string | null>(null)
+  const [drawio, setDrawio] = useState<string | null>(null)
+  const [msg, setMsg] = useState<string | null>(null)
+  const saveTimer = useRef<number | undefined>(undefined)
+  const needsFit = useRef(false)
+  const initialized = useNodesInitialized()
+  useEffect(() => {
+    if (initialized && needsFit.current) {
+      needsFit.current = false
+      flow.fitView({ padding: 0.12, duration: 250 })
+    }
+  }, [initialized, nodes, flow])
+
+  const toNodes = useCallback(
+    (g: Graph, pos: Positions, d: GraphDir): Node<AtlasData>[] =>
+      g.nodes.map((n) => ({
+        id: n.id,
+        type: 'atlas',
+        position: pos[n.id] ?? { x: 0, y: 0 },
+        data: {
+          node: n,
+          dir: d,
+          status: n.entityId ? model?.entities.get(n.entityId)?.status : undefined,
+          // trace graphs: each node points at the row that defines its ID (for «Copiar referencia»)
+          refDoc: g.key.startsWith('trace:') && n.entityId ? (model?.entities.get(n.entityId)?.definedIn ?? undefined) : undefined,
+          refLine: g.key.startsWith('trace:') && n.entityId ? model?.entities.get(n.entityId)?.line : undefined,
+        },
+        style: { width: nodeSize(n).w },
+      })),
+    [model],
+  )
+
+  // load: saved layout from the browser storage, auto layout for anything new
+  useEffect(() => {
+    if (!graph || !project) return
+    let cancelled = false
+    ;(async () => {
+      const [rawLayout, rawDrawio] = await Promise.all([readWorkspace(project, `layout-${stem}.json`).catch(() => null), readWorkspace(project, `${stem}.drawio`).catch(() => null)])
+      if (cancelled) return
+      let saved: SavedLayout | null = null
+      try {
+        saved = rawLayout ? JSON.parse(rawLayout) : null
+      } catch {
+        saved = null
+      }
+      const d = saved?.dir ?? graph.dir
+      const pos = { ...autoLayout(graph, d), ...(saved?.positions ?? {}) }
+      setDir(d)
+      setNodes(toNodes(graph, pos, d))
+      setSavedAt(saved ? 'guardada' : null)
+      setEdited(rawDrawio?.trim() ? rawDrawio : null)
+      needsFit.current = true
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [graph, project, stem, toNodes, setNodes, flow])
+
+  const positions = (): Positions => Object.fromEntries(nodes.filter((n) => n.type === 'atlas').map((n) => [n.id, { x: Math.round(n.position.x), y: Math.round(n.position.y) }]))
+
+  const persist = (pos: Positions, d: GraphDir) => {
+    if (!project) return
+    window.clearTimeout(saveTimer.current)
+    saveTimer.current = window.setTimeout(async () => {
+      try {
+        await writeWorkspace(project, `layout-${stem}.json`, JSON.stringify({ dir: d, positions: pos } satisfies SavedLayout, null, 1))
+        setSavedAt(new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }))
+      } catch (e) {
+        setMsg(`No se pudo guardar la disposición: ${e}`)
+      }
+    }, 400)
+  }
+
+  const relayout = (d: GraphDir) => {
+    if (!graph) return
+    const pos = autoLayout(graph, d)
+    setDir(d)
+    setNodes(toNodes(graph, pos, d))
+    persist(pos, d)
+    needsFit.current = true
+  }
+
+  const groups: Node<GroupData>[] = useMemo(() => {
+    if (!graph?.groups.length) return []
+    const pos = Object.fromEntries(nodes.map((n) => [n.id, n.position]))
+    return groupBoxes(graph, pos).map((b) => ({
+      id: `group:${b.id}`,
+      type: 'frame',
+      position: { x: b.x, y: b.y },
+      data: { label: b.label, depth: b.depth, dir },
+      width: b.w,
+      height: b.h,
+      measured: { width: b.w, height: b.h },
+      draggable: false,
+      selectable: false,
+      focusable: false,
+      zIndex: -1,
+    }))
+  }, [graph, nodes, dir])
+
+  const groupIds = useMemo(() => new Set(graph?.groups.map((g) => g.id) ?? []), [graph])
+  const edges: Edge[] = useMemo(
+    () =>
+      (graph?.edges ?? []).map((e) => ({
+        id: e.id,
+        source: groupIds.has(e.source) ? `group:${e.source}` : e.source,
+        target: groupIds.has(e.target) ? `group:${e.target}` : e.target,
+        label: e.label,
+        type: 'smoothstep',
+        markerEnd: e.plain ? undefined : { type: MarkerType.ArrowClosed, width: 16, height: 16 },
+        style: { strokeDasharray: e.dashed ? '5 4' : undefined, strokeWidth: 1.4 },
+        labelStyle: { fontSize: 10 },
+        labelBgPadding: [4, 2] as [number, number],
+        labelBgBorderRadius: 4,
+      })),
+    [graph, groupIds],
+  )
+
+  if (!model) return null
+  const open = (n: GNode) => (n.entityId ? go('id', n.entityId) : n.docPath ? go('doc', n.docPath) : undefined)
+  const where = 'el almacenamiento del navegador'
+
+  const exportFile = async () => {
+    if (!graph) return
+    const out = await saveAs(`${stem}.drawio`, toDrawio(graph, positions()))
+    if (out) setMsg(`Exportado: ${out}`)
+  }
+
+  return (
+    <div className="flex h-screen flex-col">
+      <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200 bg-white/80 px-5 py-3 dark:border-zinc-800 dark:bg-zinc-900/60">
+        <Workflow size={18} className="text-violet-500" />
+        <div className="min-w-0">
+          <div className="truncate text-sm font-semibold">{graph?.title ?? 'Lienzo'}</div>
+          <div className="truncate text-[0.7rem] text-zinc-500">
+            {graph?.source} · {graph?.nodes.length ?? 0} nodos · {graph?.edges.length ?? 0} relaciones
+          </div>
+        </div>
+        <select
+          value={key.startsWith('trace:') ? '' : key}
+          onChange={(e) => go('canvas', e.target.value)}
+          className="ml-3 max-w-[22rem] rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-900"
+        >
+          {key.startsWith('trace:') && <option value="">{graph?.title}</option>}
+          {groupBy(sources).map(([g, list]) => (
+            <optgroup key={g} label={g}>
+              {list.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {s.title}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+        {key.startsWith('trace:') && (
+          <select value={depth} onChange={(e) => go('canvas', key, { depth: e.target.value })} className="rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-900">
+            {[1, 2, 3].map((d) => (
+              <option key={d} value={d}>
+                Profundidad {d}
+              </option>
+            ))}
+          </select>
+        )}
+        <div className="ml-auto flex items-center gap-1.5">
+          <ToolButton onClick={() => relayout(dir === 'LR' ? 'TB' : 'LR')} title="Cambiar orientación y reordenar">
+            {dir === 'LR' ? <ArrowLeftRight size={14} /> : <ArrowDownUp size={14} />} {dir === 'LR' ? 'Horizontal' : 'Vertical'}
+          </ToolButton>
+          <ToolButton onClick={() => relayout(dir)} title="Volver a la disposición automática">
+            <LayoutGrid size={14} /> Reordenar
+          </ToolButton>
+          <ToolButton onClick={exportFile} title="Descarga un archivo .drawio con la disposición actual">
+            <Download size={14} /> Exportar .drawio
+          </ToolButton>
+          <ToolButton primary onClick={() => graph && setDrawio(edited ?? toDrawio(graph, positions()))} title={edited ? 'Abre tu versión editada en draw.io' : 'Abre la disposición actual en draw.io'}>
+            <PenTool size={14} /> {edited ? 'Abrir edición en draw.io' : 'Abrir en draw.io'}
+          </ToolButton>
+        </div>
+      </div>
+      <div className="flex items-center gap-3 border-b border-zinc-200 bg-zinc-50 px-5 py-1.5 text-[0.7rem] text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950">
+        <span>Arrastra los nodos para organizarlos · doble clic abre la traza o el documento.</span>
+        <span>
+          Disposición {savedAt ? `guardada${savedAt === 'guardada' ? '' : ` a las ${savedAt}`}` : 'automática'} en {where}
+        </span>
+        {edited && (
+          <button
+            className="text-violet-500 hover:underline"
+            onClick={async () => {
+              if (!project || !confirm('¿Descartar la versión editada en draw.io y volver a generar desde los documentos?')) return
+              await writeWorkspace(project, `${stem}.drawio`, '')
+              setEdited(null)
+            }}
+          >
+            Descartar edición de draw.io
+          </button>
+        )}
+        {msg && <span className="ml-auto truncate text-emerald-600 dark:text-emerald-400">{msg}</span>}
+      </div>
+      <div className="relative flex-1" {...diagramRef(model, key)}>
+        {graph ? (
+          <ReactFlow<Node<AtlasData | GroupData>, Edge>
+            nodes={[...groups, ...nodes] as Node<AtlasData | GroupData>[]}
+            edges={edges}
+            nodeTypes={NODE_TYPES}
+            onNodesChange={(ch) => {
+              // group frames are derived from member positions, not part of the node state
+              for (const g of groups) ch.removeForNode(g.id)
+              onNodesChange(ch as never)
+            }}
+            onNodeDragStop={() => persist(positions(), dir)}
+            onNodeDoubleClick={(_, n) => n.type === 'atlas' && open((n.data as AtlasData).node)}
+            forceColorMode={theme}
+            minZoom={0.1}
+            maxZoom={2.5}
+            fitView
+            proOptions={{ hideAttribution: true }}
+          >
+            <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
+            <Controls showInteractive={false} />
+            <MiniMap pannable zoomable nodeColor={(n) => ((n.data as AtlasData).node?.color ?? '#a1a1aa')} maskColor={theme === 'dark' ? 'rgb(9 9 11 / 0.7)' : 'rgb(244 244 245 / 0.7)'} />
+          </ReactFlow>
+        ) : (
+          <div className="p-10 text-sm text-zinc-500">No hay un grafo para «{key}».</div>
+        )}
+      </div>
+      {drawio && graph && project && (
+        <DrawioEditor
+          xml={drawio}
+          title={graph.title}
+          dark={theme === 'dark'}
+          savedTo={`${where}${stem}.drawio`.replace('navegador/', 'navegador · ')}
+          onSave={async (xml) => {
+            await writeWorkspace(project, `${stem}.drawio`, xml)
+            setEdited(xml)
+          }}
+          onClose={() => setDrawio(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+/** A canvas made from a documented diagram references that diagram's source lines. */
+function diagramRef(model: ReturnType<typeof useStore>['model'], key: string) {
+  const m = /^diagram:(.+):(\d+)$/.exec(key)
+  const doc = m && model?.docs.get(m[1])
+  const d = doc?.diagrams[Number(m![2])]
+  if (!doc || !d) return {}
+  return { 'data-ref-doc': doc.path, 'data-line': d.line, 'data-line-end': d.line + d.code.split('\n').length + 1, 'data-ref-kind': 'diagram' }
+}
+
+function groupBy<T extends { group: string }>(list: T[]): [string, T[]][] {
+  const m = new Map<string, T[]>()
+  for (const x of list) (m.get(x.group) ?? m.set(x.group, []).get(x.group)!).push(x)
+  return [...m.entries()]
+}
+
+function ToolButton({ children, onClick, title, primary }: { children: React.ReactNode; onClick: () => void; title: string; primary?: boolean }) {
+  return (
+    <button
+      onClick={onClick}
+      title={title}
+      className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+        primary ? 'bg-violet-600 text-white hover:bg-violet-500' : 'bg-white text-zinc-700 ring-1 ring-zinc-200 hover:ring-violet-400 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-zinc-700'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+// ---------------------------------------------------------------- node renderers
+
+function AtlasNode({ data, selected }: NodeProps<Node<AtlasData>>) {
+  const { node: n, dir, status, refDoc, refLine } = data
+  const color = n.color ?? '#8b5cf6'
+  const [tp, sp] = dir === 'LR' ? [Position.Left, Position.Right] : [Position.Top, Position.Bottom]
+  const linked = n.entityId || n.docPath
+  const rounded = n.shape === 'round' || n.shape === 'person' ? 'rounded-2xl' : n.shape === 'entity' ? 'rounded-md' : 'rounded-xl'
+  return (
+    <div
+      className={`${rounded} border bg-white px-3 py-2 text-left shadow-sm transition dark:bg-zinc-900 ${n.shape === 'external' ? 'border-dashed' : ''} ${selected ? 'ring-2 ring-violet-500/60' : ''}`}
+      style={{ borderColor: color, borderLeftWidth: n.shape === 'entity' ? 1 : 4, minHeight: nodeSize(n).h }}
+      title={linked ? 'Doble clic para abrir' : undefined}
+      data-ref-doc={refDoc}
+      data-line={refDoc ? refLine : undefined}
+      data-line-end={refDoc ? refLine : undefined}
+      data-ref-label={refDoc ? 'definición del ID' : undefined}
+    >
+      <Handle type="target" position={tp} className="!size-1.5 !border-0 !bg-zinc-400" />
+      <div className="flex items-start gap-1.5">
+        {n.shape === 'db' && <span className="mt-0.5 text-[0.6rem] text-zinc-400">⛁</span>}
+        {n.shape === 'person' && <span className="mt-0.5 text-[0.7rem]">👤</span>}
+        <span className={`min-w-0 flex-1 whitespace-pre-line break-words text-[0.8rem] font-semibold leading-snug ${n.entityId === n.label ? 'font-mono' : ''}`} style={n.entityId ? { color } : undefined}>
+          {n.label}
+        </span>
+        {n.entityId ? <Hash size={11} className="mt-0.5 shrink-0 text-zinc-400" /> : n.docPath ? <FileText size={11} className="mt-0.5 shrink-0 text-zinc-400" /> : null}
+      </div>
+      {n.sub && <div className={`mt-0.5 whitespace-pre-line text-[0.68rem] leading-snug text-zinc-500 ${n.shape === 'entity' ? 'font-mono' : 'line-clamp-3'}`}>{n.sub}</div>}
+      {status && status !== 'unknown' && (
+        <div className="mt-1">
+          <StatusBadge status={status as never} />
+        </div>
+      )}
+      <Handle type="source" position={sp} className="!size-1.5 !border-0 !bg-zinc-400" />
+    </div>
+  )
+}
+
+function FrameNode({ data }: NodeProps<Node<GroupData>>) {
+  const [tp, sp] = data.dir === 'LR' ? [Position.Left, Position.Right] : [Position.Top, Position.Bottom]
+  return (
+    <div className="pointer-events-none h-full w-full rounded-2xl border border-dashed border-zinc-300 bg-zinc-500/[0.03] dark:border-zinc-700 dark:bg-white/[0.02]">
+      <Handle type="target" position={tp} className="!opacity-0" />
+      <div className="px-3 py-1.5 text-[0.7rem] font-semibold uppercase tracking-wide text-zinc-500">{data.label}</div>
+      <Handle type="source" position={sp} className="!opacity-0" />
+    </div>
+  )
+}
+
+const NODE_TYPES = { atlas: AtlasNode, frame: FrameNode }
