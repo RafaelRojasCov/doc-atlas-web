@@ -25,3 +25,17 @@ export async function saveAs(filename: string, contents: string, mime = 'applica
   setTimeout(() => URL.revokeObjectURL(url), 1000)
   return filename
 }
+
+/** Remove local work of every GitHub project (names contain `/`; local folders and the demo cannot). */
+export function wipeGithubLocalData(storage: Storage = localStorage): void {
+  const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i))
+  for (const k of keys) {
+    if (k === null) continue
+    let name: string | null = null
+    if (k.startsWith('doc-atlas:ws:')) name = k.slice('doc-atlas:ws:'.length).split(':')[0]
+    else if (k.startsWith('doc-atlas:visited:')) name = k.slice('doc-atlas:visited:'.length)
+    else if (k.startsWith('doc-atlas:tour:')) name = k.slice('doc-atlas:tour:'.length)
+    else if (k === 'doc-atlas:last') name = storage.getItem(k)
+    if (name?.includes('/')) storage.removeItem(k)
+  }
+}
