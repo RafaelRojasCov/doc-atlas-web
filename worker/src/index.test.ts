@@ -131,4 +131,21 @@ describe('worker', () => {
     expect((await handle(get, env, fake())).status).toBe(405)
     expect((await handle(post('/otra', {}), env, fake())).status).toBe(404)
   })
+
+  it('transient upstream failures -> 502 upstream_error with CORS', async () => {
+    const cases: Array<typeof fetch> = [
+      vi.fn(async () => {
+        throw new Error('network')
+      }) as unknown as typeof fetch,
+      vi.fn(async () => new Response('<html>oops</html>', { status: 200 })) as unknown as typeof fetch,
+      vi.fn(async () => new Response(JSON.stringify({}), { status: 503 })) as unknown as typeof fetch,
+      vi.fn(async () => new Response(JSON.stringify({ token_type: 'bearer' }), { status: 200 })) as unknown as typeof fetch,
+    ]
+    for (const up of cases) {
+      const res = await handle(post('/refresh', { refresh_token: 'rt' }), env, up)
+      expect(res.status).toBe(502)
+      expect(await res.json()).toEqual({ error: 'upstream_error' })
+      expect(res.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN)
+    }
+  })
 })

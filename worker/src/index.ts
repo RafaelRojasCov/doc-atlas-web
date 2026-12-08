@@ -83,6 +83,7 @@ export async function handle(req: Request, env: Env, upstream: typeof fetch = fe
   }
 
   let data: Record<string, unknown>
+  let status: number
   try {
     const res = await upstream(GITHUB_TOKEN_URL, {
       method: 'POST',
@@ -90,8 +91,10 @@ export async function handle(req: Request, env: Env, upstream: typeof fetch = fe
       body: form.toString(),
     })
     data = (await res.json()) as Record<string, unknown>
+    status = res.status
   } catch {
-    return json({ error: 'upstream_error' }, 400, origin)
+    // Fallo transitorio (red o cuerpo no JSON): 502, no un rechazo definitivo.
+    return json({ error: 'upstream_error' }, 502, origin)
   }
 
   // GitHub devuelve los errores con HTTP 200 y un campo `error`.
@@ -100,7 +103,9 @@ export async function handle(req: Request, env: Env, upstream: typeof fetch = fe
     if (typeof data.error_description === 'string') out.error_description = data.error_description
     return json(out, 400, origin)
   }
-  if (typeof data.access_token !== 'string') return json({ error: 'upstream_error' }, 400, origin)
+  if (status < 200 || status >= 300 || typeof data.access_token !== 'string') {
+    return json({ error: 'upstream_error' }, 502, origin)
+  }
 
   return json(
     {
