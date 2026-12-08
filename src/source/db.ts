@@ -34,6 +34,7 @@ async function run<T>(name: StoreName, mode: IDBTransactionMode, fn: (s: IDBObje
 
 export const idbGet = <T>(store: StoreName, key: IDBValidKey): Promise<T | undefined> => run<T | undefined>(store, 'readonly', (s) => s.get(key))
 export const idbGetAll = <T>(store: StoreName): Promise<T[]> => run<T[]>(store, 'readonly', (s) => s.getAll())
+export const idbGetAllKeys = (store: StoreName): Promise<IDBValidKey[]> => run<IDBValidKey[]>(store, 'readonly', (s) => s.getAllKeys())
 export const idbPut = async (store: StoreName, value: unknown, key?: IDBValidKey): Promise<void> => {
   await run(store, 'readwrite', (s) => s.put(value, key))
 }

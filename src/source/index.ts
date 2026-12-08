@@ -1,17 +1,22 @@
 import type { DocFile } from '../core/types.ts'
 import { idbDelete, idbGet, idbGetAll, idbPut } from './db.ts'
+import { forgetRepo, getStoredRepos } from './github/repos.ts'
+import { loadRepoDocs, type LoadResult } from './github/repoSource.ts'
+
+export type { LoadResult }
 
 /**
  * Where a project's Markdown comes from. Everything runs in the browser: nothing is uploaded anywhere.
  * - demo:   the fictional sample bundled with the app (demo/docs)
  * - handle: a folder opened with the File System Access API; remembered in IndexedDB and re-read on «Recargar»
  * - files:  a folder picked with <input webkitdirectory> (browsers without that API); lives until the tab closes
+ * - github: a repo's docs/ read through the GitHub API, cached per blob sha for offline use
  */
 export interface ProjectRef {
   name: string
   /** what the project switcher shows under the name */
   path: string
-  kind: 'demo' | 'handle' | 'files'
+  kind: 'demo' | 'handle' | 'files' | 'github'
   /** docs folder relative to what the user opened, e.g. `my-project/docs`, used by «Copiar referencia» */
   root?: string
 }
@@ -37,9 +42,16 @@ const savedFolder = (name: string) => idbGet<Saved>('folders', name)
 
 export async function listProjects(): Promise<ProjectRef[]> {
   const saved = await savedFolders()
+  const repos = (await getStoredRepos().catch(() => [])).filter((r) => r.remembered)
   return [
     ...saved.map((s) => ({ name: s.name, path: 'Carpeta local', kind: 'handle' as const, root: s.root })),
     ...[...memory.entries()].map(([name, m]) => ({ name, path: 'Carpeta local (solo esta pestaña)', kind: 'files' as const, root: m.root })),
+    ...repos.map((r) => ({
+      name: r.fullName,
+      path: 'GitHub · ' + r.defaultBranch + (r.private ? ' · privado' : ''),
+      kind: 'github' as const,
+      root: r.fullName.split('/').slice(1).join('/') + '/docs',
+    })),
     { name: DEMO, path: 'Proyecto de ejemplo ficticio', kind: 'demo' as const, root: 'demo/docs' },
   ]
 }
@@ -49,7 +61,15 @@ export async function docsRootOf(p: ProjectRef): Promise<string | null> {
   return p.root ?? null
 }
 
-export async function loadDocs(p: ProjectRef): Promise<DocFile[]> {
+export async function loadDocs(p: ProjectRef): Promise<LoadResult> {
+  if (p.kind === 'github') {
+    const stored = (await getStoredRepos()).find((r) => r.fullName === p.name)
+    return loadRepoDocs({ fullName: p.name, defaultBranch: stored?.defaultBranch ?? 'main' })
+  }
+  return { files: await loadLocalDocs(p) }
+}
+
+async function loadLocalDocs(p: ProjectRef): Promise<DocFile[]> {
   if (p.kind === 'demo') {
     const out: DocFile[] = []
     for (const [path, load] of Object.entries(demoFiles)) out.push({ path: path.replace(/^.*\/demo\/docs\//, ''), text: (await load()) as string })
@@ -85,6 +105,7 @@ export async function hasAccess(p: ProjectRef): Promise<boolean> {
 export async function forgetProject(p: ProjectRef): Promise<void> {
   if (p.kind === 'handle') await idbDelete('folders', p.name)
   if (p.kind === 'files') memory.delete(p.name)
+  if (p.kind === 'github') await forgetRepo(p.name)
 }
 
 const skip = (name: string) => name.startsWith('.') || name === 'node_modules'

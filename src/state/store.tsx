@@ -34,6 +34,7 @@ interface Store {
   model: ProjectModel | null
   loading: boolean
   error: string | null
+  notice: string | null
   route: Route
   go: (view: View, arg?: string, params?: Record<string, string>) => void
   goProject: (name: string) => void
@@ -61,6 +62,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [model, setModel] = useState<ProjectModel | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [nonce, setNonce] = useState(0)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [theme, setTheme] = useState<'dark' | 'light'>(() => (localStorage.getItem('doc-atlas:theme') as 'light') ?? 'dark')
@@ -91,9 +93,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let cancelled = false
     setLoading(true)
     setError(null)
+    setNotice(null)
     loadDocs(ref)
-      .then((files) => {
+      .then(({ files, notice }) => {
         if (cancelled) return
+        setNotice(notice ?? null)
         const m = buildModel(ref.name, files)
         setModel(m)
         localStorage.setItem('doc-atlas:last', ref.name)
@@ -133,6 +137,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     model: model && model.name === route.project ? model : null,
     loading,
     error,
+    notice,
     route,
     go: (view, arg = '', params) => {
       location.hash = hrefFor(route.project, view, arg, params)

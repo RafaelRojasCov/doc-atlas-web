@@ -17,7 +17,7 @@ import { TraceView } from './views/Trace.tsx'
 import { Welcome } from './views/Welcome.tsx'
 
 export default function App() {
-  const { model, error, route, setPaletteOpen, projects } = useStore()
+  const { model, error, notice, route, setPaletteOpen, projects } = useStore()
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -71,6 +71,11 @@ export default function App() {
             transition={{ duration: 0.16, ease: 'easeOut' }}
             className="min-h-full"
           >
+            {notice && model && !error && (
+              <div role="status" className="mx-6 mt-3 flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-300">
+                <TriangleAlert size={14} /> <div>{notice}</div>
+              </div>
+            )}
             {body}
           </motion.div>
         </AnimatePresence>
