@@ -1,6 +1,6 @@
 import { GitBranch, Info, X } from 'lucide-react'
 import { REVOKE_URL } from '../source/github/disconnect.ts'
-import { useGithub } from '../state/github.tsx'
+import { DISCONNECTED_LEAD, DISCONNECTED_LINK, useGithub } from '../state/github.tsx'
 
 /** The GitHub provider's notice: sign-in errors, expiry (with «Entrar con GitHub») and the post-disconnect revoke link. */
 export function GithubNotice({ className = '' }: { className?: string }) {
@@ -12,9 +12,9 @@ export function GithubNotice({ className = '' }: { className?: string }) {
       <div className="min-w-0 flex-1">
         {noticeKind === 'disconnected' ? (
           <>
-            GitHub desconectado. Para revocar el acceso de la App,{' '}
+            {DISCONNECTED_LEAD}{' '}
             <a href={REVOKE_URL} target="_blank" rel="noreferrer" className="underline">
-              ve a la configuración de GitHub
+              {DISCONNECTED_LINK}
             </a>
             .
           </>

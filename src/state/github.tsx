@@ -6,6 +6,10 @@ import { startLogin, type OAuthReturn } from '../source/github/oauth.ts'
 import { authDeps, exchangeCode, SESSION_EVENT, sessionFromTokens, type Session } from '../source/github/session.ts'
 import { useStore } from './store.tsx'
 
+/** Post-disconnect notice; GithubNotice links the second part to REVOKE_URL. */
+export const DISCONNECTED_LEAD = 'GitHub desconectado. Para revocar el acceso de la App,'
+export const DISCONNECTED_LINK = 've a la configuración de GitHub'
+
 /** `expired`: offer to sign in again · `disconnected`: link to revoke the App on GitHub */
 export type GithubNoticeKind = 'info' | 'expired' | 'disconnected'
 
@@ -94,7 +98,7 @@ export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null;
       await disconnectGithub()
       await refreshProjects()
       if (onRepo) location.hash = '#/'
-      setNotice('GitHub desconectado. Para revocar el acceso de la App, ve a la configuración de GitHub.', 'disconnected')
+      setNotice(`${DISCONNECTED_LEAD} ${DISCONNECTED_LINK}.`, 'disconnected')
     } catch (e) {
       setNotice(`No se pudo desconectar GitHub: ${e instanceof Error ? e.message : String(e)}`)
     } finally {

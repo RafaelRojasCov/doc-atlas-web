@@ -44,3 +44,29 @@ export const idbDelete = async (store: StoreName, key: IDBValidKey): Promise<voi
 export const idbClear = async (store: StoreName): Promise<void> => {
   await run(store, 'readwrite', (s) => s.clear())
 }
+
+/**
+ * Read-modify-write records of a keyPath store in one transaction, so no other write can land between the
+ * read and the write. `fn` returns the new record, or undefined to leave it alone. Resolves to what was written.
+ */
+export async function idbUpdateEach<T>(store: StoreName, keys: IDBValidKey[], fn: (prev: T | undefined, key: IDBValidKey) => T | undefined): Promise<(T | undefined)[]> {
+  const db = await openDb()
+  return new Promise<(T | undefined)[]>((ok, fail) => {
+    const tx = db.transaction(store, 'readwrite')
+    const s = tx.objectStore(store)
+    const out: (T | undefined)[] = keys.map(() => undefined)
+    keys.forEach((key, i) => {
+      const req = s.get(key)
+      req.onsuccess = () => {
+        const next = fn(req.result as T | undefined, key)
+        if (next !== undefined) {
+          out[i] = next
+          s.put(next)
+        }
+      }
+    })
+    tx.oncomplete = () => ok(out)
+    tx.onerror = () => fail(tx.error)
+    tx.onabort = () => fail(tx.error)
+  }).finally(() => db.close())
+}

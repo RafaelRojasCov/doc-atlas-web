@@ -1,9 +1,9 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { GitBranch, Loader2, Lock, Search, TriangleAlert, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { github } from '../source/github/api.ts'
-import { mergeListed, needsDetection, pickerList } from '../source/github/picker.ts'
-import { getStoredRepos, putStoredRepo, rememberRepo, type StoredRepo } from '../source/github/repos.ts'
+import { needsDetection, pickerList } from '../source/github/picker.ts'
+import { getStoredRepos, mergeStoredRepos, rememberRepo, updateDetection, type StoredRepo } from '../source/github/repos.ts'
 import { SessionExpiredError } from '../source/github/session.ts'
 import { useStore } from '../state/store.tsx'
 
@@ -23,53 +23,58 @@ function PickerDialog({ onClose }: { onClose(): void }) {
   const [listing, setListing] = useState(true)
   const [pending, setPending] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  // set when a repo is chosen: background work stops writing before the choice is stored
+  const stopped = useRef(false)
 
   useEffect(() => {
-    let cancelled = false
+    let unmounted = false
+    const cancelled = () => unmounted || stopped.current
 
     const detect = async (todo: StoredRepo[]) => {
       let next = 0
-      let failed = false
+      let failure: unknown = null
       setPending(todo.length)
       const worker = async () => {
-        while (!cancelled && next < todo.length) {
+        while (!cancelled() && next < todo.length) {
           const r = todo[next++]
           try {
             const detection = { kind: await github.detectDocs(r), pushedAt: r.pushedAt }
-            if (cancelled) return
-            await putStoredRepo({ ...r, detection })
+            if (cancelled()) return
+            await updateDetection(r.fullName, detection)
             setRepos((rs) => rs.map((x) => (x.fullName === r.fullName ? { ...x, detection } : x)))
-          } catch {
-            failed = true
+          } catch (e) {
+            if (!(failure instanceof SessionExpiredError)) failure = e
           } finally {
-            if (!cancelled) setPending((n) => n - 1)
+            if (!cancelled()) setPending((n) => n - 1)
           }
         }
       }
       await Promise.all(Array.from({ length: CONCURRENCY }, worker))
-      if (failed && !cancelled) setError('No se pudo comprobar la documentación de algunos repos.')
+      if (failure && !cancelled())
+        setError(failure instanceof SessionExpiredError ? failure.message : 'No se pudo comprobar la documentación de algunos repos.')
     }
 
     void (async () => {
       const stored = await getStoredRepos().catch(() => [] as StoredRepo[])
-      if (cancelled) return
+      if (cancelled()) return
       setRepos(stored)
       try {
-        const merged = mergeListed(stored, await github.listRepos())
-        if (cancelled) return
-        await Promise.all(merged.map(putStoredRepo))
+        const listed = await github.listRepos()
+        if (cancelled()) return
+        const merged = await mergeStoredRepos(listed)
+        if (cancelled()) return
         setRepos(merged)
         setListing(false)
         await detect(merged.filter(needsDetection))
       } catch (e) {
-        if (cancelled) return
+        if (cancelled()) return
         setListing(false)
         setError(e instanceof SessionExpiredError ? e.message : 'No se pudo leer la lista de repos de GitHub.')
       }
     })()
 
     return () => {
-      cancelled = true
+      unmounted = true
     }
   }, [])
 
@@ -83,6 +88,7 @@ function PickerDialog({ onClose }: { onClose(): void }) {
   const searching = listing || pending > 0
 
   const choose = async (r: StoredRepo) => {
+    stopped.current = true
     try {
       await rememberRepo(r)
       await refreshProjects()
