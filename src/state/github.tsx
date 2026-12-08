@@ -1,0 +1,118 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { github } from '../source/github/api.ts'
+import { githubEnabled } from '../source/github/config.ts'
+import { disconnectGithub } from '../source/github/disconnect.ts'
+import { startLogin, type OAuthReturn } from '../source/github/oauth.ts'
+import { authDeps, exchangeCode, SESSION_EVENT, sessionFromTokens, type Session } from '../source/github/session.ts'
+import { useStore } from './store.tsx'
+
+/** `expired`: offer to sign in again · `disconnected`: link to revoke the App on GitHub */
+export type GithubNoticeKind = 'info' | 'expired' | 'disconnected'
+
+interface Github {
+  enabled: boolean
+  user: Session['user'] | null
+  busy: boolean
+  notice: string | null
+  noticeKind: GithubNoticeKind | null
+  login(): void
+  logout(): Promise<void>
+  dismissNotice(): void
+}
+
+const Ctx = createContext<Github | null>(null)
+export const useGithub = () => {
+  const g = useContext(Ctx)
+  if (!g) throw new Error('no github')
+  return g
+}
+
+export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null; children: ReactNode }) {
+  const { refreshProjects, projects, route } = useStore()
+  const [user, setUser] = useState<Session['user'] | null>(null)
+  const [busy, setBusy] = useState(() => githubEnabled && oauth?.kind === 'code')
+  const [notice, setNoticeState] = useState<{ text: string; kind: GithubNoticeKind } | null>(() => {
+    if (!githubEnabled) return null
+    if (oauth?.kind === 'error') return { text: oauth.message, kind: 'info' }
+    if (oauth?.kind === 'ignored') return { text: 'GitHub App instalada. Pulsa «Entrar con GitHub» para conectarla.', kind: 'info' }
+    return null
+  })
+  const hadSession = useRef(false)
+  const loggingOut = useRef(false)
+  const oauthTaken = useRef(false)
+
+  const setNotice = (text: string | null, kind: GithubNoticeKind = 'info') => setNoticeState(text === null ? null : { text, kind })
+
+  // read the session now and whenever it changes (sign-in, refresh, sign-out, expiry)
+  useEffect(() => {
+    if (!githubEnabled) return
+    let alive = true
+    const load = async () => {
+      const s = await authDeps.load().catch(() => undefined)
+      if (!alive) return
+      if (s) setNoticeState((n) => (n?.kind === 'expired' ? null : n))
+      else if (hadSession.current && !loggingOut.current) setNoticeState({ text: 'La sesión de GitHub caducó', kind: 'expired' })
+      hadSession.current = !!s
+      setUser(s ? s.user : null)
+    }
+    void load()
+    window.addEventListener(SESSION_EVENT, load)
+    return () => {
+      alive = false
+      window.removeEventListener(SESSION_EVENT, load)
+    }
+  }, [])
+
+  // finish the sign-in GitHub sent us back from (runs once: the code is single-use)
+  useEffect(() => {
+    if (!githubEnabled || oauth?.kind !== 'code' || oauthTaken.current) return
+    oauthTaken.current = true
+    void (async () => {
+      try {
+        const t = await exchangeCode(oauth.code, oauth.verifier, oauth.redirectUri)
+        const u = await github.getUser(t.access_token)
+        await authDeps.save(sessionFromTokens(t, u, Date.now()))
+      } catch (e) {
+        setNotice(`No se pudo entrar con GitHub: ${e instanceof Error ? e.message : String(e)}`)
+      } finally {
+        setBusy(false)
+      }
+    })()
+  }, [oauth])
+
+  const login = useCallback(() => {
+    startLogin().catch((e) => {
+      setNotice(`No se pudo iniciar la conexión con GitHub: ${e instanceof Error ? e.message : String(e)}`)
+    })
+  }, [])
+
+  const onRepo = projects.find((p) => p.name === route.project)?.kind === 'github'
+  const logout = async () => {
+    loggingOut.current = true
+    setBusy(true)
+    try {
+      await disconnectGithub()
+      await refreshProjects()
+      if (onRepo) location.hash = '#/'
+      setNotice('GitHub desconectado. Para revocar el acceso de la App, ve a la configuración de GitHub.', 'disconnected')
+    } catch (e) {
+      setNotice(`No se pudo desconectar GitHub: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      hadSession.current = false
+      loggingOut.current = false
+      setBusy(false)
+    }
+  }
+
+  const value: Github = {
+    enabled: githubEnabled,
+    user,
+    busy,
+    notice: notice?.text ?? null,
+    noticeKind: notice?.kind ?? null,
+    login,
+    logout,
+    dismissNotice: () => setNotice(null),
+  }
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}

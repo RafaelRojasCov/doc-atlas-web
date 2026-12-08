@@ -1,12 +1,18 @@
-import { BookOpenCheck, Clapperboard, FolderOpen, Lock, Sparkles } from 'lucide-react'
+import { BookOpenCheck, Clapperboard, FolderOpen, GitBranch, Loader2, Lock, Sparkles } from 'lucide-react'
+import { useState } from 'react'
 import { useFolderOpener } from '../components/FolderOpener.tsx'
+import { GithubNotice } from '../components/GithubNotice.tsx'
+import { GithubRepoPicker } from '../components/GithubRepoPicker.tsx'
 import { canPickDirectory, DEMO, ensureAccess } from '../source/index.ts'
+import { useGithub } from '../state/github.tsx'
 import { hrefFor, useStore } from '../state/store.tsx'
 
 export const SKILL_URL = 'https://github.com/RafaelRojasCov/discovery-architecture-skill'
 
 export function Welcome() {
   const { refreshProjects, goProject, projects } = useStore()
+  const gh = useGithub()
+  const [picker, setPicker] = useState(false)
   const recent = projects.filter((p) => p.kind !== 'demo')
   const folder = useFolderOpener(async (p) => {
     await refreshProjects()
@@ -25,6 +31,23 @@ export function Welcome() {
         <button onClick={folder.open} className="flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-500">
           <FolderOpen size={16} /> Abrir carpeta
         </button>
+        {gh.enabled && !gh.user && (
+          <button
+            onClick={gh.login}
+            disabled={gh.busy}
+            className="flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+          >
+            {gh.busy ? <Loader2 size={16} className="animate-spin" /> : <GitBranch size={16} />} Entrar con GitHub
+          </button>
+        )}
+        {gh.user && (
+          <button
+            onClick={() => setPicker(true)}
+            className="flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+          >
+            <GitBranch size={16} /> Abrir repo de GitHub…
+          </button>
+        )}
         <button
           onClick={() => goProject(DEMO)}
           className="flex items-center gap-2 rounded-xl border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
@@ -39,9 +62,18 @@ export function Welcome() {
         </button>
       </div>
 
+      {gh.user && (
+        <div className="mt-3 flex items-center gap-2 text-xs text-zinc-500">
+          {gh.user.avatarUrl && <img src={gh.user.avatarUrl} alt="" className="size-5 rounded-full" />}
+          Conectado a GitHub como <span className="font-medium text-zinc-700 dark:text-zinc-300">{gh.user.login}</span>
+        </div>
+      )}
+
+      <GithubNotice className="mt-4 w-full max-w-sm" />
+
       {recent.length > 0 && (
         <div className="mt-6 w-full max-w-sm text-left">
-          <div className="mb-1 text-[0.7rem] font-semibold uppercase tracking-wider text-zinc-500">Carpetas recientes</div>
+          <div className="mb-1 text-[0.7rem] font-semibold uppercase tracking-wider text-zinc-500">Recientes</div>
           {recent.map((p) => (
             <button
               key={p.name}
@@ -50,8 +82,8 @@ export function Welcome() {
               }}
               className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
-              <FolderOpen size={14} className="text-violet-400" />
-              <span className="font-medium">{p.name}</span>
+              {p.kind === 'github' ? <GitBranch size={14} className="shrink-0 text-violet-400" /> : <FolderOpen size={14} className="shrink-0 text-violet-400" />}
+              <span className="truncate font-medium">{p.name}</span>
               <span className="ml-auto truncate text-[0.68rem] text-zinc-500">{p.root}</span>
             </button>
           ))}
@@ -79,6 +111,7 @@ export function Welcome() {
       </div>
 
       {folder.ui}
+      {gh.user && <GithubRepoPicker open={picker} onClose={() => setPicker(false)} />}
     </div>
   )
 }

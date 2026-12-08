@@ -8,7 +8,9 @@ import {
   CircleCheck,
   FileText,
   FolderOpen,
+  GitBranch,
   Home,
+  LogOut,
   Moon,
   Network,
   Plus,
@@ -23,12 +25,22 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { FOLDER_LABEL, FOLDER_ORDER } from '../core/queries.ts'
 import { ensureAccess, forgetProject } from '../source/index.ts'
 import { useFolderOpener } from './FolderOpener.tsx'
+import { GithubNotice } from './GithubNotice.tsx'
+import { GithubRepoPicker } from './GithubRepoPicker.tsx'
+import { useGithub } from '../state/github.tsx'
 import { hrefFor, useStore, type View } from '../state/store.tsx'
+
+const DISCONNECT_CONFIRM =
+  'Se borrarán la sesión, las copias descargadas y el trabajo local (lienzos, diagramas editados y avance del recorrido) de tus repos de GitHub. ¿Continuar?'
 
 export function Sidebar() {
   const { model, route, projects, goProject, setPaletteOpen, reload, theme, toggleTheme, visited, refreshProjects } = useStore()
   const [open, setOpen] = useState<Record<string, boolean>>({ product: true, architecture: true, domain: true })
   const [menu, setMenu] = useState(false)
+  const [picker, setPicker] = useState(false)
+  const gh = useGithub()
+  // the welcome screen shows the GitHub notice itself
+  const onWelcome = !route.project || !projects.some((p) => p.name === route.project)
 
   const folders = useMemo(() => {
     if (!model) return []
@@ -88,7 +100,7 @@ export function Sidebar() {
                   </button>
                   {p.kind !== 'demo' && (
                     <button
-                      title="Quitar de la lista (no borra la carpeta)"
+                      title={p.kind === 'github' ? 'Quitar de la lista (conserva tu trabajo local)' : 'Quitar de la lista (no borra la carpeta)'}
                       onClick={async () => {
                         await forgetProject(p)
                         await refreshProjects()
@@ -105,6 +117,26 @@ export function Sidebar() {
               <button onClick={addProject} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
                 <Plus size={14} /> Abrir carpeta de proyecto…
               </button>
+              {gh.user && (
+                <MenuBtn
+                  onClick={() => {
+                    setMenu(false)
+                    setPicker(true)
+                  }}
+                >
+                  <GitBranch size={14} /> Abrir repo de GitHub…
+                </MenuBtn>
+              )}
+              {gh.enabled && !gh.user && (
+                <MenuBtn
+                  onClick={() => {
+                    setMenu(false)
+                    gh.login()
+                  }}
+                >
+                  <GitBranch size={14} /> Entrar con GitHub
+                </MenuBtn>
+              )}
               <button
                 onClick={() => {
                   setMenu(false)
@@ -114,10 +146,22 @@ export function Sidebar() {
               >
                 <Home size={14} /> Pantalla de inicio
               </button>
+              {gh.user && (
+                <MenuBtn
+                  onClick={() => {
+                    setMenu(false)
+                    if (confirm(DISCONNECT_CONFIRM)) void gh.logout()
+                  }}
+                >
+                  <LogOut size={14} /> Desconectar GitHub
+                </MenuBtn>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
         {folder.ui}
+        {gh.user && <GithubRepoPicker open={picker} onClose={() => setPicker(false)} />}
+        {!onWelcome && <GithubNotice className="mt-2" />}
       </div>
 
       <div className="flex gap-1.5 p-3 pb-1">
@@ -223,6 +267,14 @@ function NavItem({ view, icon, label }: { view: View; icon: ReactNode; label: st
       <span className="relative">{icon}</span>
       <span className="relative">{label}</span>
     </a>
+  )
+}
+
+function MenuBtn({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
+      {children}
+    </button>
   )
 }
 

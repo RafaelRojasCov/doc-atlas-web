@@ -150,8 +150,13 @@ export function HomeView() {
             onClick={() => setPaletteOpen(true)}
             className="mt-4 flex w-full items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-500 hover:border-violet-400 dark:border-zinc-700"
           >
-            <Search size={15} /> Buscar un ID o un tema… <span className="ml-auto text-xs">p. ej.</span>
-            <IdChip raw={example} compact />
+            <Search size={15} /> Buscar un ID o un tema…
+            {example && (
+              <>
+                <span className="ml-auto text-xs">p. ej.</span>
+                <IdChip raw={example} compact />
+              </>
+            )}
           </button>
           <div className="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-6">
             {CHAIN.flatMap((c) => c.families).map((f) => {
