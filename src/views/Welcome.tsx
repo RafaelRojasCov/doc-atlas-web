@@ -96,7 +96,7 @@ export function Welcome() {
           <Lock size={15} className="mt-0.5 shrink-0 text-emerald-500" />
           <span>
             Todo ocurre en tu navegador: los archivos se leen localmente y no se suben a ningún servidor, aunque el diálogo del navegador diga «subir». Funciona sin conexión y nunca escribe en la carpeta.
-            {githubEnabled && ' Si entras con GitHub, los documentos se leen directo de GitHub desde tu navegador; el token pasa por un Worker que no guarda nada.'}
+            {githubEnabled && ' Si entras con GitHub, los documentos se leen directo de GitHub desde tu navegador; el canje y la renovación del token pasan por un Worker que no guarda nada. «Desconectar GitHub» borra la sesión, las copias y el trabajo local.'}
             {!canPickDirectory && ' En este navegador la carpeta se olvida al cerrar la pestaña (Chrome y Edge la recuerdan).'}
           </span>
         </div>

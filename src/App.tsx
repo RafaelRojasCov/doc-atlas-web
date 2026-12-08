@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { Loader2, TriangleAlert } from 'lucide-react'
+import { GitBranch, Loader2, TriangleAlert } from 'lucide-react'
 import { useEffect } from 'react'
 import { HoverLayer } from './components/chips.tsx'
 import { CommandPalette } from './components/CommandPalette.tsx'
 import { RefMenu } from './components/RefMenu.tsx'
 import { Sidebar } from './components/Sidebar.tsx'
+import { useGithub } from './state/github.tsx'
 import { useStore } from './state/store.tsx'
 import { ArchitectureView } from './views/Architecture.tsx'
 import { CanvasView } from './views/Canvas.tsx'
@@ -18,6 +19,8 @@ import { Welcome } from './views/Welcome.tsx'
 
 export default function App() {
   const { model, error, notice, route, setPaletteOpen, projects } = useStore()
+  const gh = useGithub()
+  const offerSignIn = gh.enabled && !gh.user && projects.find((p) => p.name === route.project)?.kind === 'github'
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -35,7 +38,19 @@ export default function App() {
   else if (error)
     body = (
       <div className="m-10 flex items-start gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-300">
-        <TriangleAlert size={18} /> <div>No se pudo cargar el proyecto: {error}</div>
+        <TriangleAlert size={18} className="shrink-0" />
+        <div>
+          No se pudo cargar el proyecto: {error}
+          {offerSignIn && (
+            <button
+              onClick={gh.login}
+              disabled={gh.busy}
+              className="mt-2 flex items-center gap-1.5 rounded-md bg-violet-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-60"
+            >
+              <GitBranch size={13} /> Entrar con GitHub
+            </button>
+          )}
+        </div>
       </div>
     )
   else if (!model)
@@ -72,7 +87,7 @@ export default function App() {
             className="min-h-full"
           >
             {notice && model && !error && (
-              <div role="status" className="mx-6 mt-3 flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-300">
+              <div role="status" className="mx-6 mt-3 flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-700 dark:text-amber-300">
                 <TriangleAlert size={14} /> <div>{notice}</div>
               </div>
             )}

@@ -103,7 +103,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         localStorage.setItem('doc-atlas:last', ref.name)
         setVisited(new Set(JSON.parse(localStorage.getItem(`doc-atlas:visited:${ref.name}`) ?? '[]')))
       })
-      .catch((e) => !cancelled && setError(String(e)))
+      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)))
       .finally(() => !cancelled && setLoading(false))
     return () => {
       cancelled = true

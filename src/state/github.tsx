@@ -32,18 +32,26 @@ export const useGithub = () => {
 }
 
 export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null; children: ReactNode }) {
-  const { refreshProjects, projects, route } = useStore()
+  const { refreshProjects, projects, route, reload } = useStore()
   const [user, setUser] = useState<Session['user'] | null>(null)
   const [busy, setBusy] = useState(() => githubEnabled && oauth?.kind === 'code')
   const [notice, setNoticeState] = useState<{ text: string; kind: GithubNoticeKind } | null>(() => {
     if (!githubEnabled) return null
     if (oauth?.kind === 'error') return { text: oauth.message, kind: 'info' }
-    if (oauth?.kind === 'ignored') return { text: 'GitHub App instalada. Pulsa «Entrar con GitHub» para conectarla.', kind: 'info' }
+    if (oauth?.kind === 'installed') return { text: 'GitHub App instalada. Pulsa «Entrar con GitHub» para conectarla.', kind: 'info' }
     return null
   })
   const hadSession = useRef(false)
   const loggingOut = useRef(false)
   const oauthTaken = useRef(false)
+  const onRepo = projects.find((p) => p.name === route.project)?.kind === 'github'
+  // the repo may have started loading before the sign-in finished: reload it once the session exists
+  const afterSignIn = useRef(() => {})
+  useEffect(() => {
+    afterSignIn.current = () => {
+      if (onRepo) reload()
+    }
+  })
 
   const setNotice = (text: string | null, kind: GithubNoticeKind = 'info') => setNoticeState(text === null ? null : { text, kind })
 
@@ -76,6 +84,7 @@ export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null;
         const t = await exchangeCode(oauth.code, oauth.verifier, oauth.redirectUri)
         const u = await github.getUser(t.access_token)
         await authDeps.save(sessionFromTokens(t, u, Date.now()))
+        afterSignIn.current()
       } catch (e) {
         setNotice(`No se pudo entrar con GitHub: ${e instanceof Error ? e.message : String(e)}`)
       } finally {
@@ -90,7 +99,6 @@ export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null;
     })
   }, [])
 
-  const onRepo = projects.find((p) => p.name === route.project)?.kind === 'github'
   const logout = async () => {
     loggingOut.current = true
     setBusy(true)

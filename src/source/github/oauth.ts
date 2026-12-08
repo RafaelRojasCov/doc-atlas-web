@@ -40,7 +40,10 @@ export async function startLogin(): Promise<void> {
 export type OAuthReturn =
   | { kind: 'code'; code: string; verifier: string; redirectUri: string }
   | { kind: 'error'; message: string }
-  | { kind: 'ignored' }
+  /** GitHub came back from installing the App (`setup_action`): suggest signing in. */
+  | { kind: 'installed' }
+  /** Nothing of ours to finish (no pending sign-in): the URL is cleaned, nothing is shown. */
+  | { kind: 'none' }
 
 function readSaved(storage: Pick<Storage, 'getItem'>): Saved | null {
   try {
@@ -67,15 +70,16 @@ export function takeOAuthReturn(
   storage.removeItem(OAUTH_KEY)
   replace(loc.pathname + (saved?.hash || loc.hash))
 
-  if (error !== null) {
-    return { kind: 'error', message: params.get('error_description') || error }
-  }
-  if (code === null || params.has('setup_action') || !saved) return { kind: 'ignored' }
+  if (params.has('setup_action')) return { kind: 'installed' }
+  // without a pending sign-in from this tab, `code` and `error` are not ours: drop them silently
+  if (!saved) return { kind: 'none' }
   if (params.get('state') !== saved.state) {
     return {
       kind: 'error',
       message: 'La respuesta de GitHub no coincide con el inicio de sesión. Vuelve a intentarlo.',
     }
   }
+  if (error !== null) return { kind: 'error', message: params.get('error_description') || error }
+  if (code === null) return { kind: 'none' }
   return { kind: 'code', code, verifier: saved.verifier, redirectUri: saved.redirectUri }
 }

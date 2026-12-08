@@ -35,7 +35,8 @@ almacenamiento local del navegador. La única conexión externa es opcional: el 
 (`embed.diagrams.net`) se carga solo si pulsas «Abrir en draw.io».
 
 - **Entrar con GitHub es opcional** (ver más abajo). Si lo usas, los documentos se leen directo desde tu
-  navegador a `api.github.com`. El canje del token pasa por un Worker de Cloudflare que no guarda nada.
+  navegador a `api.github.com`. El canje y la renovación del token pasan por un Worker de Cloudflare que no
+  guarda nada.
   La sesión, las copias descargadas y tu trabajo local quedan en el navegador, y **Desconectar GitHub**
   los borra todos. La única otra conexión externa sigue siendo draw.io.
 - **El diálogo dice «subir», pero no se sube nada.** Al elegir una carpeta, Safari y Firefox usan su texto
@@ -77,6 +78,7 @@ En GitHub: Settings → Developer settings → GitHub Apps → New GitHub App.
 | Callback URL | `https://docs-viewer.rafaelrojas.dev/` y `http://127.0.0.1:5199/` (si es un fork, tu propio dominio) |
 | Expire user authorization tokens | Activado |
 | Request user authorization (OAuth) during installation | Desactivado |
+| Redirect on update | Desactivado |
 | Webhook | Desactivado |
 | Permisos de repositorio | Contents: Read-only y Metadata: Read-only |
 | Where can this GitHub App be installed? | Only on this account |

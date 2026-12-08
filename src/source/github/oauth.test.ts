@@ -75,17 +75,43 @@ describe('takeOAuthReturn', () => {
     expect(replace).toHaveBeenCalledWith('/app/#/doc/x')
   })
 
-  it('ignora code sin nada guardado y limpia la URL', () => {
+  it('code sin nada guardado → none y limpia la URL', () => {
     const replace = vi.fn()
-    expect(takeOAuthReturn(loc('?code=c1&state=abc'), fakeStorage(), replace)).toEqual({ kind: 'ignored' })
+    expect(takeOAuthReturn(loc('?code=c1&state=abc'), fakeStorage(), replace)).toEqual({ kind: 'none' })
     expect(replace).toHaveBeenCalledWith('/app/#/otro')
   })
 
-  it('ignora setup_action aunque haya algo guardado', () => {
+  it('error sin nada guardado → none (no muestra error_description) y limpia la URL', () => {
+    const replace = vi.fn()
+    expect(
+      takeOAuthReturn(loc('?error=access_denied&error_description=Texto+ajeno&state=abc'), fakeStorage(), replace),
+    ).toEqual({ kind: 'none' })
+    expect(replace).toHaveBeenCalledWith('/app/#/otro')
+  })
+
+  it('error con state distinto al guardado → error de no coincidencia, no error_description', () => {
+    const replace = vi.fn()
+    expect(
+      takeOAuthReturn(loc('?error=access_denied&error_description=Texto+ajeno&state=otro'), fakeStorage(saved), replace),
+    ).toEqual({
+      kind: 'error',
+      message: 'La respuesta de GitHub no coincide con el inicio de sesión. Vuelve a intentarlo.',
+    })
+  })
+
+  it('setup_action sin nada guardado → installed', () => {
+    const replace = vi.fn()
+    expect(takeOAuthReturn(loc('?setup_action=install&installation_id=1'), fakeStorage(), replace)).toEqual({
+      kind: 'installed',
+    })
+    expect(replace).toHaveBeenCalledWith('/app/#/otro')
+  })
+
+  it('setup_action aunque haya algo guardado → installed', () => {
     const replace = vi.fn()
     const storage = fakeStorage(saved)
     expect(takeOAuthReturn(loc('?setup_action=install&installation_id=1'), storage, replace)).toEqual({
-      kind: 'ignored',
+      kind: 'installed',
     })
     expect(replace).toHaveBeenCalledWith('/app/#/doc/x')
     expect(storage.has(OAUTH_KEY)).toBe(false)
@@ -95,7 +121,7 @@ describe('takeOAuthReturn', () => {
     const replace = vi.fn()
     const storage = fakeStorage(saved)
     expect(takeOAuthReturn(loc('?setup_action=install&code=c1&state=abc'), storage, replace)).toEqual({
-      kind: 'ignored',
+      kind: 'installed',
     })
     expect(storage.has(OAUTH_KEY)).toBe(false)
     expect(replace).toHaveBeenCalledWith('/app/#/doc/x')
@@ -105,7 +131,7 @@ describe('takeOAuthReturn', () => {
     const replace = vi.fn()
     expect(
       takeOAuthReturn(
-        loc('?error=access_denied&error_description=El+usuario+canceló'),
+        loc('?error=access_denied&error_description=El+usuario+canceló&state=abc'),
         fakeStorage(saved),
         replace,
       ),
