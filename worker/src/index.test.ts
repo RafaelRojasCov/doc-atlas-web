@@ -97,6 +97,31 @@ describe('worker', () => {
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN)
   })
 
+  it('GitHub non-2xx with error -> 502 upstream_error, not a rejection', async () => {
+    for (const status of [500, 401, 422]) {
+      const up = vi.fn(async () => new Response(JSON.stringify({ error: 'x', error_description: 'y' }), { status }))
+      const res = await handle(post('/refresh', { refresh_token: 'rt' }), env, up as unknown as typeof fetch)
+      expect(res.status).toBe(502)
+      expect(await res.json()).toEqual({ error: 'upstream_error' })
+    }
+  })
+
+  it('2xx without the four token fields -> 502 upstream_error', async () => {
+    const full = { access_token: 'a', expires_in: 28800, refresh_token: 'r', refresh_token_expires_in: 15811200 }
+    const bad: unknown[] = [
+      { access_token: 'a', expires_in: 28800 },
+      { ...full, refresh_token: '' },
+      { ...full, access_token: '' },
+      { ...full, expires_in: '28800' },
+      { ...full, refresh_token_expires_in: null },
+    ]
+    for (const body of bad) {
+      const res = await handle(post('/token', tokenBody), env, fake(body))
+      expect(res.status).toBe(502)
+      expect(await res.json()).toEqual({ error: 'upstream_error' })
+    }
+  })
+
   it('success -> 200 with only the four contract fields and CORS', async () => {
     const res = await handle(
       post('/token', tokenBody),

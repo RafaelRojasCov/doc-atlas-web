@@ -97,13 +97,21 @@ export async function handle(req: Request, env: Env, upstream: typeof fetch = fe
     return json({ error: 'upstream_error' }, 502, origin)
   }
 
-  // GitHub devuelve los errores con HTTP 200 y un campo `error`.
+  // Cualquier respuesta no 2xx es un fallo de GitHub, no un rechazo: 502 aunque traiga `error`,
+  // para que el cliente no borre la sesión por un fallo transitorio.
+  if (status < 200 || status >= 300) return json({ error: 'upstream_error' }, 502, origin)
+
+  // GitHub devuelve los rechazos (código o refresh token inválido) con HTTP 200 y un campo `error`.
   if (typeof data.error === 'string') {
     const out: { error: string; error_description?: string } = { error: data.error }
     if (typeof data.error_description === 'string') out.error_description = data.error_description
     return json(out, 400, origin)
   }
-  if (status < 200 || status >= 300 || typeof data.access_token !== 'string') {
+
+  // Sin los cuatro campos (p. ej. la App no tiene activado «Expire user authorization tokens»), no hay sesión renovable.
+  const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0
+  const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+  if (!text(data.access_token) || !text(data.refresh_token) || !num(data.expires_in) || !num(data.refresh_token_expires_in)) {
     return json({ error: 'upstream_error' }, 502, origin)
   }
 
