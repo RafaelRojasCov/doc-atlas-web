@@ -91,6 +91,16 @@ describe('takeOAuthReturn', () => {
     expect(storage.has(OAUTH_KEY)).toBe(false)
   })
 
+  it('setup_action gana sobre code con state válido', () => {
+    const replace = vi.fn()
+    const storage = fakeStorage(saved)
+    expect(takeOAuthReturn(loc('?setup_action=install&code=c1&state=abc'), storage, replace)).toEqual({
+      kind: 'ignored',
+    })
+    expect(storage.has(OAUTH_KEY)).toBe(false)
+    expect(replace).toHaveBeenCalledWith('/app/#/doc/x')
+  })
+
   it('devuelve error_description cuando GitHub informa de un error', () => {
     const replace = vi.fn()
     expect(

@@ -45,7 +45,9 @@ export type OAuthReturn =
 function readSaved(storage: Pick<Storage, 'getItem'>): Saved | null {
   try {
     const raw = storage.getItem(OAUTH_KEY)
-    return raw ? (JSON.parse(raw) as Saved) : null
+    if (!raw) return null
+    const v = JSON.parse(raw) as Partial<Saved> | null
+    return v && typeof v.state === 'string' && typeof v.verifier === 'string' ? (v as Saved) : null
   } catch {
     return null
   }
@@ -68,7 +70,7 @@ export function takeOAuthReturn(
   if (error !== null) {
     return { kind: 'error', message: params.get('error_description') || error }
   }
-  if (code === null || !saved) return { kind: 'ignored' }
+  if (code === null || params.has('setup_action') || !saved) return { kind: 'ignored' }
   if (params.get('state') !== saved.state) {
     return {
       kind: 'error',
