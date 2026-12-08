@@ -1,4 +1,5 @@
 import type { DocFile } from '../core/types.ts'
+import { idbDelete, idbGet, idbGetAll, idbPut } from './db.ts'
 
 /**
  * Where a project's Markdown comes from. Everything runs in the browser: nothing is uploaded anywhere.
@@ -29,26 +30,8 @@ interface Saved {
   handle: FileSystemDirectoryHandle
 }
 
-function db(): Promise<IDBDatabase> {
-  return new Promise((ok, fail) => {
-    const req = indexedDB.open('doc-atlas', 1)
-    req.onupgradeneeded = () => req.result.createObjectStore('folders', { keyPath: 'name' })
-    req.onsuccess = () => ok(req.result)
-    req.onerror = () => fail(req.error)
-  })
-}
-
-async function store<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const d = await db()
-  return new Promise((ok, fail) => {
-    const req = fn(d.transaction('folders', mode).objectStore('folders'))
-    req.onsuccess = () => ok(req.result)
-    req.onerror = () => fail(req.error)
-  })
-}
-
-const savedFolders = () => store<Saved[]>('readonly', (s) => s.getAll() as IDBRequest<Saved[]>).catch(() => [] as Saved[])
-const savedFolder = (name: string) => store<Saved | undefined>('readonly', (s) => s.get(name) as IDBRequest<Saved | undefined>)
+const savedFolders = () => idbGetAll<Saved>('folders').catch(() => [] as Saved[])
+const savedFolder = (name: string) => idbGet<Saved>('folders', name)
 
 // ---------- projects ----------
 
@@ -100,7 +83,7 @@ export async function hasAccess(p: ProjectRef): Promise<boolean> {
 }
 
 export async function forgetProject(p: ProjectRef): Promise<void> {
-  if (p.kind === 'handle') await store('readwrite', (s) => s.delete(p.name))
+  if (p.kind === 'handle') await idbDelete('folders', p.name)
   if (p.kind === 'files') memory.delete(p.name)
 }
 
@@ -148,7 +131,7 @@ export async function pickDirectory(): Promise<ProjectRef | null> {
   for (const s of await savedFolders()) if (await s.handle.isSameEntry(handle)) return { name: s.name, path: 'Carpeta local', kind: 'handle', root: s.root }
   const name = await freeName(handle.name)
   const root = (await docsDir(handle)) ? `${handle.name}/docs` : handle.name
-  await store('readwrite', (s) => s.put({ name, root, handle } satisfies Saved))
+  await idbPut('folders', { name, root, handle } satisfies Saved)
   return { name, path: 'Carpeta local', kind: 'handle', root }
 }
 
