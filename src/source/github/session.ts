@@ -3,7 +3,7 @@ import { GITHUB_AUTH_URL } from './config'
 
 export const SESSION_EVENT = 'doc-atlas:gh-session'
 
-const SESSION_KEY = 'current'
+export const SESSION_KEY = 'current'
 const LOCK_NAME = 'doc-atlas-gh-refresh'
 const MARGIN_MS = 5 * 60_000
 
@@ -40,6 +40,14 @@ export class RefreshRejectedError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'RefreshRejectedError'
+  }
+}
+
+/** The Worker failed for a reason other than rejecting the request (5xx, bad gateway…): retry later, keep the session. */
+export class TransientAuthError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'TransientAuthError'
   }
 }
 
@@ -94,12 +102,18 @@ async function postToken(path: string, body: unknown): Promise<TokenResponse> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-  if (res.ok) return (await res.json()) as TokenResponse
+  if (res.ok) {
+    try {
+      return (await res.json()) as TokenResponse
+    } catch {
+      throw new TransientAuthError('El servicio de acceso devolvió una respuesta ilegible')
+    }
+  }
   if (res.status === 400) {
     const data = (await res.json().catch(() => ({}))) as { error?: string; error_description?: string }
     throw new RefreshRejectedError(data.error_description ?? data.error ?? 'Solicitud rechazada')
   }
-  throw new Error(`El servicio de acceso respondió ${res.status}`)
+  throw new TransientAuthError(`El servicio de acceso respondió ${res.status}`)
 }
 
 export const exchangeCode = (code: string, verifier: string, redirectUri: string): Promise<TokenResponse> =>
@@ -117,7 +131,8 @@ function withLock<T>(fn: () => Promise<T>): Promise<T> {
   return run
 }
 
-function notify() {
+/** Tell this tab's listeners the stored session changed. */
+export function notify() {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(SESSION_EVENT))
 }
 

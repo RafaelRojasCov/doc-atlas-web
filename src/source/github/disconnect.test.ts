@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { idbGetAllKeys, idbPut } from '../db'
+import { idbGet, idbGetAllKeys, idbPut } from '../db'
+import { idbCache } from './cache'
+import { SESSION_EVENT } from './session'
 import { wipeGithubLocalData } from '../workspace'
 import { disconnectGithub } from './disconnect'
 
@@ -63,5 +65,40 @@ describe('disconnectGithub', () => {
     }
     expect(await idbGetAllKeys('folders')).toEqual(['f'])
     expect(localStorage.getItem('doc-atlas:last')).toBeNull()
+  })
+
+  it('vacía los cuatro almacenes en una sola transacción y avisa del cambio de sesión', async () => {
+    vi.stubGlobal('localStorage', memoryStorage({}))
+    await idbPut('gh-session', { a: 1 }, 'current')
+    await idbPut('gh-blobs', 'x', 'sha')
+    const target = new EventTarget()
+    vi.stubGlobal('window', target)
+    const spy = vi.spyOn(IDBDatabase.prototype, 'transaction')
+    const events = vi.fn()
+    target.addEventListener(SESSION_EVENT, events)
+    try {
+      await disconnectGithub()
+      const writes = spy.mock.calls.filter(([, mode]) => mode === 'readwrite')
+      expect(writes).toHaveLength(1)
+      expect([...writes[0][0]].sort()).toEqual(['gh-blobs', 'gh-repos', 'gh-session', 'gh-snapshots'])
+      expect(events).toHaveBeenCalledTimes(1)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('un blob o una instantánea que llegan después de desconectar no se guardan', async () => {
+    vi.stubGlobal('localStorage', memoryStorage({}))
+    await idbPut('gh-session', { a: 1 }, 'current')
+    await idbCache.putBlob('antes', 'privado')
+    expect(await idbCache.getBlob('antes')).toBe('privado')
+
+    await disconnectGithub()
+    // descargas que seguían en vuelo terminan ahora
+    await idbCache.putBlob('tarde', 'privado')
+    await idbCache.putSnapshot({ fullName: 'o/a', commitSha: 'c', files: [], savedAt: 1, truncated: false })
+
+    expect(await idbGetAllKeys('gh-blobs')).toEqual([])
+    expect(await idbGet('gh-snapshots', 'o/a')).toBeUndefined()
   })
 })

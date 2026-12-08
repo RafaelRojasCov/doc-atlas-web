@@ -1,19 +1,20 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
-import { idbGet } from '../db'
+import { idbGet, idbPut } from '../db'
 import { idbCache } from './cache'
 import { forgetRepo, mergeStoredRepos, rememberRepo, updateDetection, type StoredRepo } from './repos'
 
 describe('forgetRepo', () => {
   it('borra la instantánea y los blobs exclusivos, conserva los compartidos', async () => {
     const gh = { private: true, defaultBranch: 'main', pushedAt: '', description: null }
+    await idbPut('gh-session', { a: 1 }, 'current') // the cache writes only while signed in
     await rememberRepo({ fullName: 'o/a', ...gh })
     const snap = (fullName: string, shas: string[]) => ({
       fullName, commitSha: 'c', savedAt: 1, truncated: false, files: shas.map((sha) => ({ path: sha + '.md', sha })),
     })
     await idbCache.putSnapshot(snap('o/a', ['shared', 'only-a']))
     await idbCache.putSnapshot(snap('o/b', ['shared', 'only-b']))
-    for (const s of ['shared', 'only-a', 'only-b']) await idbCache.putBlob(s, s)
+    for (const s of ['shared', 'only-a', 'only-b', 'in-flight']) await idbCache.putBlob(s, s)
 
     await forgetRepo('o/a')
 
@@ -21,6 +22,7 @@ describe('forgetRepo', () => {
     expect(await idbCache.getBlob('only-a')).toBeUndefined()
     expect(await idbCache.getBlob('shared')).toBe('shared')
     expect(await idbCache.getBlob('only-b')).toBe('only-b')
+    expect(await idbCache.getBlob('in-flight')).toBe('in-flight') // not o/a's: another load may own it
     expect((await idbGet<StoredRepo>('gh-repos', 'o/a'))?.remembered).toBe(false)
   })
 })

@@ -7,6 +7,7 @@ import {
   RefreshRejectedError,
   SessionExpiredError,
   sessionFromTokens,
+  TransientAuthError,
   type AuthDeps,
   type Session,
   type TokenResponse,
@@ -137,6 +138,19 @@ describe('getAccessToken', () => {
   })
 })
 
+describe('getAccessToken con TransientAuthError', () => {
+  it('refresh lanza TransientAuthError → se propaga y la sesión no se borra', async () => {
+    const t = makeDeps(makeSession({ accessExpiresAt: NOW + 60_000 }), async () => {
+      throw new TransientAuthError('El servicio de acceso respondió 502')
+    })
+    const err = await getAccessToken(t.deps).catch((e) => e)
+    expect(err).toBeInstanceOf(TransientAuthError)
+    expect(err).not.toBeInstanceOf(RefreshRejectedError)
+    expect(t.stored).toBeDefined()
+    expect(t.state.clear).not.toHaveBeenCalled()
+  })
+})
+
 describe('sessionFromTokens', () => {
   it('convierte segundos a ms absolutos', () => {
     const s = sessionFromTokens(
@@ -189,11 +203,16 @@ describe('exchangeCode / refreshTokens', () => {
     expect(err.message).toBe('bad_refresh_token')
   })
 
-  it('502 → Error plano, no RefreshRejectedError', async () => {
+  it('502 → TransientAuthError, no RefreshRejectedError', async () => {
     vi.stubGlobal('fetch', async () => json(502, { error: 'upstream_error' }))
     const err = await refreshTokens('x').catch((e) => e)
-    expect(err).toBeInstanceOf(Error)
+    expect(err).toBeInstanceOf(TransientAuthError)
     expect(err).not.toBeInstanceOf(RefreshRejectedError)
+  })
+
+  it('200 con cuerpo ilegible → TransientAuthError', async () => {
+    vi.stubGlobal('fetch', async () => new Response('<html>', { status: 200 }))
+    await expect(refreshTokens('x')).rejects.toBeInstanceOf(TransientAuthError)
   })
 
   it('fallo de red → propaga el TypeError original', async () => {

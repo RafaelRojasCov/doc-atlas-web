@@ -4,6 +4,8 @@ export type StoreName = 'folders' | 'gh-session' | 'gh-repos' | 'gh-snapshots' |
 
 const VERSION = 2
 
+export const BLOCKED = 'Cierra las otras pestañas de Doc Atlas y recarga esta para terminar de actualizar.'
+
 export function openDb(): Promise<IDBDatabase> {
   return new Promise((ok, fail) => {
     const req = indexedDB.open('doc-atlas', VERSION)
@@ -18,8 +20,21 @@ export function openDb(): Promise<IDBDatabase> {
       make('gh-session')
       make('gh-blobs')
     }
-    req.onsuccess = () => ok(req.result)
+    let blocked = false
+    req.onsuccess = () => {
+      const db = req.result
+      // the other tab closed after we gave up: nobody will use this connection
+      if (blocked) return db.close()
+      // let a newer version (another tab) upgrade instead of being blocked by this connection
+      db.onversionchange = () => db.close()
+      ok(db)
+    }
     req.onerror = () => fail(req.error)
+    // an older tab still holds a connection and did not close it: fail instead of waiting forever
+    req.onblocked = () => {
+      blocked = true
+      fail(new Error(BLOCKED))
+    }
   })
 }
 
@@ -69,4 +84,47 @@ export async function idbUpdateEach<T>(store: StoreName, keys: IDBValidKey[], fn
     tx.onerror = () => fail(tx.error)
     tx.onabort = () => fail(tx.error)
   }).finally(() => db.close())
+}
+
+/** Resolve when the transaction commits, reject when it fails or aborts. */
+const done = (tx: IDBTransaction): Promise<void> =>
+  new Promise((ok, fail) => {
+    tx.oncomplete = () => ok()
+    tx.onerror = () => fail(tx.error)
+    tx.onabort = () => fail(tx.error)
+  })
+
+/**
+ * Put `value` into `store` only if `guardKey` exists in `guardStore`, checked and written in one transaction,
+ * so a write that races with clearing the guard never lands after it. Resolves to whether it was written.
+ */
+export async function idbPutIfPresent(guardStore: StoreName, guardKey: IDBValidKey, store: StoreName, value: unknown, key?: IDBValidKey): Promise<boolean> {
+  const db = await openDb()
+  try {
+    const tx = db.transaction([guardStore, store], 'readwrite')
+    let wrote = false
+    const req = tx.objectStore(guardStore).count(guardKey)
+    req.onsuccess = () => {
+      if (req.result > 0) {
+        tx.objectStore(store).put(value, key)
+        wrote = true
+      }
+    }
+    await done(tx)
+    return wrote
+  } finally {
+    db.close()
+  }
+}
+
+/** Clear several stores in one transaction: either all are emptied or none is. */
+export async function idbClearMany(stores: StoreName[]): Promise<void> {
+  const db = await openDb()
+  try {
+    const tx = db.transaction(stores, 'readwrite')
+    for (const name of stores) tx.objectStore(name).clear()
+    await done(tx)
+  } finally {
+    db.close()
+  }
 }

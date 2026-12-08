@@ -1,7 +1,7 @@
 import type { DocFile } from '../../core/types.ts'
-import { github, type GhApi, type GhRepo } from './api.ts'
-import { idbCache, type RepoCache, type Snapshot } from './cache.ts'
-import { NotSignedInError, SessionExpiredError } from './session.ts'
+import { GhHttpError, github, type GhApi, type GhRepo } from './api.ts'
+import { exclusiveShas, idbCache, type RepoCache, type Snapshot } from './cache.ts'
+import { NotSignedInError, SessionExpiredError, TransientAuthError } from './session.ts'
 import { docsEntries } from './tree.ts'
 
 export interface LoadResult {
@@ -28,6 +28,10 @@ const CONCURRENCY = 8
 const TRUNCATED = 'GitHub devolvió el árbol incompleto; puede faltar algún documento.'
 const NO_NETWORK = 'No hay conexión con GitHub y este repo no tiene copia descargada.'
 const NO_SESSION = 'Entra con GitHub para abrir este repo.'
+
+/** Network down, Worker or GitHub temporarily failing: worth falling back to the offline copy. */
+const isTransient = (e: unknown) =>
+  e instanceof TypeError || e instanceof TransientAuthError || (e instanceof GhHttpError && (e.status >= 500 || e.status === 429))
 
 /** The snapshot's files read from the blob cache, or null when any blob is missing. */
 async function readSnapshot(s: Snapshot, cache: RepoCache): Promise<DocFile[] | null> {
@@ -74,14 +78,13 @@ export async function loadRepoDocs(
       texts.set(sha, text)
     })
     await cache.putSnapshot({ fullName: repo.fullName, commitSha: head.commitSha, files: docs, savedAt: now(), truncated })
-    const keep = new Set<string>()
-    for (const s of await cache.allSnapshots()) for (const f of s.files) keep.add(f.sha)
-    await cache.purgeBlobs(keep)
+    // only this repo's old blobs: another load in flight may be downloading blobs no snapshot references yet
+    await cache.deleteBlobs(exclusiveShas(snap, await cache.allSnapshots()))
     return { files: docs.map((d) => ({ path: d.path, text: texts.get(d.sha) ?? '' })), notice: truncated ? TRUNCATED : undefined }
   } catch (err) {
     if (!(err instanceof ApiFailure)) throw err
     const e = err.cause
-    const offline = e instanceof TypeError
+    const offline = isTransient(e)
     if (!offline && !(e instanceof NotSignedInError) && !(e instanceof SessionExpiredError)) throw e
     if (snap && cached) {
       const copy = 'Copia sin conexión del ' + new Date(snap.savedAt).toLocaleString('es')

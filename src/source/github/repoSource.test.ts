@@ -3,7 +3,7 @@ import type { GhApi } from './api'
 import { GhHttpError } from './api'
 import type { RepoCache, Snapshot } from './cache'
 import { loadRepoDocs } from './repoSource'
-import { NotSignedInError, SessionExpiredError } from './session'
+import { NotSignedInError, SessionExpiredError, TransientAuthError } from './session'
 import type { TreeEntry } from './tree'
 
 function memCache(): RepoCache & { blobs: Map<string, string>; snaps: Map<string, Snapshot> } {
@@ -18,8 +18,8 @@ function memCache(): RepoCache & { blobs: Map<string, string>; snaps: Map<string
     allSnapshots: async () => [...snaps.values()],
     getBlob: async (sha) => blobs.get(sha),
     putBlob: async (sha, t) => void blobs.set(sha, t),
-    purgeBlobs: async (keep) => {
-      for (const k of [...blobs.keys()]) if (!keep.has(k)) blobs.delete(k)
+    deleteBlobs: async (shas) => {
+      for (const k of shas) blobs.delete(k)
     },
   }
 }
@@ -65,6 +65,7 @@ function fake(files: Fake['files']): Fake {
 }
 
 const repo = { fullName: 'o/r', defaultBranch: 'main' }
+const repoB = { fullName: 'o/b', defaultBranch: 'main' }
 const two = () => ({ 'a.md': { sha: 's1', text: '# A' }, 'sub/b.md': { sha: 's2', text: '# B' } })
 const sorted = (r: { files: { path: string }[] }) => r.files.map((x) => x.path).sort()
 
@@ -187,5 +188,67 @@ describe('loadRepoDocs', () => {
     const f = fake(two())
     f.fail = new GhHttpError(404)
     await expect(loadRepoDocs(repo, { api: f.api, cache: memCache() })).rejects.toBeInstanceOf(GhHttpError)
+  })
+
+  it('GhHttpError 503 con instantánea → copia sin conexión', async () => {
+    const f = fake(two())
+    const cache = memCache()
+    await loadRepoDocs(repo, { api: f.api, cache })
+    f.fail = new GhHttpError(503)
+    const r = await loadRepoDocs(repo, { api: f.api, cache })
+    expect(sorted(r)).toEqual(['a.md', 'sub/b.md'])
+    expect(r.notice).toMatch(/^Copia sin conexión del /)
+  })
+
+  it('GhHttpError 429 o TransientAuthError con instantánea → copia sin conexión', async () => {
+    for (const fail of [new GhHttpError(429), new TransientAuthError('El servicio de acceso respondió 502')]) {
+      const f = fake(two())
+      const cache = memCache()
+      await loadRepoDocs(repo, { api: f.api, cache })
+      f.fail = fail
+      expect((await loadRepoDocs(repo, { api: f.api, cache })).notice).toMatch(/^Copia sin conexión del /)
+    }
+  })
+
+  it('fallo transitorio sin instantánea → mensaje de sin conexión', async () => {
+    for (const fail of [new GhHttpError(503), new TransientAuthError('El servicio de acceso respondió 502')]) {
+      const f = fake(two())
+      f.fail = fail
+      await expect(loadRepoDocs(repo, { api: f.api, cache: memCache() })).rejects.toThrow(
+        'No hay conexión con GitHub y este repo no tiene copia descargada.',
+      )
+    }
+  })
+
+  it('GhHttpError 404 con instantánea → se propaga, sin copia', async () => {
+    const f = fake(two())
+    const cache = memCache()
+    await loadRepoDocs(repo, { api: f.api, cache })
+    f.fail = new GhHttpError(404)
+    await expect(loadRepoDocs(repo, { api: f.api, cache })).rejects.toBeInstanceOf(GhHttpError)
+  })
+
+  it('la purga solo toca blobs de la instantánea anterior de este repo', async () => {
+    const f = fake(two())
+    const cache = memCache()
+    // blobs que otra carga en curso (otro repo) está descargando: aún sin instantánea que los referencie
+    cache.blobs.set('other-1', 'x')
+    cache.blobs.set('other-2', 'y')
+    await loadRepoDocs(repoB, { api: f.api, cache })
+    f.commit = 'c2'
+    f.files = { 'a.md': { sha: 's1', text: '# A' } }
+    await loadRepoDocs(repoB, { api: f.api, cache })
+    expect([...cache.blobs.keys()].sort()).toEqual(['other-1', 'other-2', 's1'])
+  })
+
+  it('la purga conserva los blobs que otra instantánea sigue usando', async () => {
+    const f = fake(two())
+    const cache = memCache()
+    await loadRepoDocs(repo, { api: f.api, cache })
+    await loadRepoDocs(repoB, { api: f.api, cache })
+    f.commit = 'c2'
+    f.files = { 'a.md': { sha: 's1', text: '# A' } }
+    await loadRepoDocs(repoB, { api: f.api, cache })
+    expect([...cache.blobs.keys()].sort()).toEqual(['s1', 's2'])
   })
 })

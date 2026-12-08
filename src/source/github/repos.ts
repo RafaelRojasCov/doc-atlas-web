@@ -1,6 +1,6 @@
 import { idbGet, idbGetAll, idbPut, idbUpdateEach } from '../db.ts'
 import type { DocsKind, GhRepo } from './api.ts'
-import { idbCache, type RepoCache } from './cache.ts'
+import { exclusiveShas, idbCache, type RepoCache } from './cache.ts'
 import { mergeListed } from './picker.ts'
 
 export interface StoredRepo extends GhRepo {
@@ -32,8 +32,7 @@ export async function mergeStoredRepos(listed: GhRepo[]): Promise<StoredRepo[]> 
 export async function forgetRepo(fullName: string, cache: RepoCache = idbCache): Promise<void> {
   const prev = await idbGet<StoredRepo>('gh-repos', fullName)
   if (prev) await putStoredRepo({ ...prev, remembered: false })
+  const old = await cache.getSnapshot(fullName)
   await cache.deleteSnapshot(fullName)
-  const keep = new Set<string>()
-  for (const s of await cache.allSnapshots()) for (const f of s.files) keep.add(f.sha)
-  await cache.purgeBlobs(keep)
+  await cache.deleteBlobs(exclusiveShas(old, await cache.allSnapshots()))
 }
