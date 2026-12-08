@@ -34,6 +34,10 @@ app nunca escribe en la carpeta. Las disposiciones del lienzo y los diagramas ed
 almacenamiento local del navegador. La única conexión externa es opcional: el editor de draw.io
 (`embed.diagrams.net`) se carga solo si pulsas «Abrir en draw.io».
 
+- **Entrar con GitHub es opcional** (ver más abajo). Si lo usas, los documentos se leen directo desde tu
+  navegador a `api.github.com`. El canje del token pasa por un Worker de Cloudflare que no guarda nada.
+  La sesión, las copias descargadas y tu trabajo local quedan en el navegador, y **Desconectar GitHub**
+  los borra todos. La única otra conexión externa sigue siendo draw.io.
 - **El diálogo dice «subir», pero no se sube nada.** Al elegir una carpeta, Safari y Firefox usan su texto
   genérico de formularios («¿Subir N archivos?») y Chrome pregunta si el sitio puede «ver los archivos».
   En ambos casos la página solo obtiene permiso de lectura dentro del navegador. Doc Atlas lo explica
@@ -41,6 +45,77 @@ almacenamiento local del navegador. La única conexión externa es opcional: el 
 - **Funciona offline.** Un service worker guarda la app completa en la primera visita; después abre sin
   internet. En Chrome y Edge también se puede **instalar** como app (icono de instalar en la barra de direcciones).
 - **Sin depender de la web:** clona el repositorio y ejecuta `pnpm install && pnpm dev` para usarla en local.
+
+## Entrar con GitHub (opcional)
+
+Además de carpetas locales, Doc Atlas puede abrir tus repositorios de GitHub, incluso los privados.
+Es opcional: sin configuración no aparece nada de GitHub. Necesitas una GitHub App propia y un Worker
+diminuto que solo canjea y renueva tokens (no guarda nada). Los repositorios se leen directo desde el
+navegador.
+
+### Cómo se usa
+
+- Solo aparecen los repos que tienen una carpeta `docs/`. Si existe `docs/product/DECISION_REGISTER.md`,
+  llevan la insignia **Discovery**.
+- Se lee solo la rama por defecto.
+- **Recargar** descarga únicamente los archivos que cambiaron.
+- La última copia queda disponible sin conexión.
+- **Desconectar GitHub** borra la sesión, las copias descargadas y el trabajo local (lienzos, diagramas
+  editados y progreso del recorrido) de los repos de GitHub.
+- Quitar un repo con la X conserva su trabajo local.
+- Para añadir más repos: https://github.com/settings/installations. Para revocar la App:
+  https://github.com/settings/apps/authorizations.
+
+Limitación: el login no funciona en la app instalada (PWA) en iOS/iPadOS. Ahí usa una pestaña del navegador.
+
+### 1. Registrar la GitHub App
+
+En GitHub: Settings → Developer settings → GitHub Apps → New GitHub App.
+
+| Ajuste | Valor |
+|---|---|
+| Callback URL | `https://docs-viewer.rafaelrojas.dev/` y `http://127.0.0.1:5199/` (si es un fork, tu propio dominio) |
+| Expire user authorization tokens | Activado |
+| Request user authorization (OAuth) during installation | Desactivado |
+| Webhook | Desactivado |
+| Permisos de repositorio | Contents: Read-only y Metadata: Read-only |
+| Where can this GitHub App be installed? | Only on this account |
+
+Crea un Client secret y guarda el Client ID. Después **instala la App** en tu cuenta eligiendo los
+repos que quieres ver. Instálala antes de pulsar «Entrar con GitHub».
+
+### 2. Desplegar el Worker
+
+La configuración está en `worker/wrangler.jsonc` (`name: "doc-atlas-auth"`):
+
+| Variable | Qué poner |
+|---|---|
+| `GITHUB_CLIENT_ID` | El Client ID de la App (viene vacío: rellénalo) |
+| `ALLOWED_ORIGINS` | `https://docs-viewer.rafaelrojas.dev,http://127.0.0.1:5199` |
+| `ALLOWED_REDIRECT_URIS` | `https://docs-viewer.rafaelrojas.dev/,http://127.0.0.1:5199/` |
+
+Si haces un fork, cambia los orígenes y las redirecciones por los de tu dominio. El secreto
+`GITHUB_CLIENT_SECRET` no va en el archivo: se guarda con `wrangler secret put`.
+
+```bash
+cd worker && pnpm install
+pnpm exec wrangler login
+pnpm exec wrangler secret put GITHUB_CLIENT_SECRET
+pnpm exec wrangler deploy
+```
+
+### 3. Configurar la app
+
+`wrangler deploy` muestra la URL del Worker (`https://doc-atlas-auth.<subdominio>.workers.dev`).
+
+| Variable | Valor |
+|---|---|
+| `VITE_GITHUB_CLIENT_ID` | El Client ID de la App |
+| `VITE_GITHUB_AUTH_URL` | La URL del Worker, sin `/` final |
+
+- **En local:** ponlas en `.env.local` (hay un modelo en `.env.example`) y reinicia `pnpm dev`.
+- **En producción:** añádelas como *variables* del repositorio (Settings → Secrets and variables →
+  Actions → Variables). El workflow de Pages las pasa al build.
 
 ## Abrir una carpeta
 
