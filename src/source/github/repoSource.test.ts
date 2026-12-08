@@ -155,6 +155,27 @@ describe('loadRepoDocs', () => {
     await expect(loadRepoDocs(repo, { api: f.api, cache: memCache() })).rejects.toThrow('Entra con GitHub para abrir este repo.')
   })
 
+  it('copia sin conexión de un árbol truncado → ambos avisos', async () => {
+    const f = fake(two())
+    f.truncated = true
+    const cache = memCache()
+    await loadRepoDocs(repo, { api: f.api, cache })
+    f.fail = new TypeError('Failed to fetch')
+    const r = await loadRepoDocs(repo, { api: f.api, cache })
+    expect(r.notice).toMatch(/^Copia sin conexión del .* · GitHub devolvió el árbol incompleto/)
+  })
+
+  it('un TypeError ajeno a la API (caché) se propaga sin aviso sin conexión', async () => {
+    const f = fake(two())
+    const cache = memCache()
+    await loadRepoDocs(repo, { api: f.api, cache })
+    f.commit = 'c2'
+    cache.putSnapshot = async () => {
+      throw new TypeError('boom')
+    }
+    await expect(loadRepoDocs(repo, { api: f.api, cache })).rejects.toThrow('boom')
+  })
+
   it('truncated → notice del árbol incompleto', async () => {
     const f = fake(two())
     f.truncated = true

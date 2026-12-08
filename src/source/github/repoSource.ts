@@ -9,6 +9,21 @@ export interface LoadResult {
   notice?: string
 }
 
+/** Marks an error thrown by the GitHub API, the only ones that may fall back to the offline copy. */
+class ApiFailure {
+  cause: unknown
+  constructor(cause: unknown) {
+    this.cause = cause
+  }
+}
+const viaApi = async <T>(call: () => Promise<T>): Promise<T> => {
+  try {
+    return await call()
+  } catch (e) {
+    throw new ApiFailure(e)
+  }
+}
+
 const CONCURRENCY = 8
 const TRUNCATED = 'GitHub devolvió el árbol incompleto; puede faltar algún documento.'
 const NO_NETWORK = 'No hay conexión con GitHub y este repo no tiene copia descargada.'
@@ -44,16 +59,16 @@ export async function loadRepoDocs(
   const cached = snap ? await readSnapshot(snap, cache) : null
 
   try {
-    const head = await api.headTree(repo.fullName, repo.defaultBranch)
+    const head = await viaApi(() => api.headTree(repo.fullName, repo.defaultBranch))
     if (snap && cached && snap.commitSha === head.commitSha) return { files: cached, notice: snap.truncated ? TRUNCATED : undefined }
 
-    const { entries, truncated } = await api.tree(repo.fullName, head.treeSha)
+    const { entries, truncated } = await viaApi(() => api.tree(repo.fullName, head.treeSha))
     const docs = docsEntries(entries)
     const texts = new Map<string, string>()
     await mapLimit(docs, CONCURRENCY, async ({ sha }) => {
       let text = await cache.getBlob(sha)
       if (text === undefined) {
-        text = await api.blob(repo.fullName, sha)
+        text = await viaApi(() => api.blob(repo.fullName, sha))
         await cache.putBlob(sha, text)
       }
       texts.set(sha, text)
@@ -63,10 +78,15 @@ export async function loadRepoDocs(
     for (const s of await cache.allSnapshots()) for (const f of s.files) keep.add(f.sha)
     await cache.purgeBlobs(keep)
     return { files: docs.map((d) => ({ path: d.path, text: texts.get(d.sha) ?? '' })), notice: truncated ? TRUNCATED : undefined }
-  } catch (e) {
+  } catch (err) {
+    if (!(err instanceof ApiFailure)) throw err
+    const e = err.cause
     const offline = e instanceof TypeError
     if (!offline && !(e instanceof NotSignedInError) && !(e instanceof SessionExpiredError)) throw e
-    if (snap && cached) return { files: cached, notice: 'Copia sin conexión del ' + new Date(snap.savedAt).toLocaleString('es') }
+    if (snap && cached) {
+      const copy = 'Copia sin conexión del ' + new Date(snap.savedAt).toLocaleString('es')
+      return { files: cached, notice: snap.truncated ? copy + ' · ' + TRUNCATED : copy }
+    }
     throw new Error(offline ? NO_NETWORK : NO_SESSION)
   }
 }

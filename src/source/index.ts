@@ -1,5 +1,6 @@
 import type { DocFile } from '../core/types.ts'
 import { idbDelete, idbGet, idbGetAll, idbPut } from './db.ts'
+import { githubEnabled } from './github/config.ts'
 import { forgetRepo, getStoredRepos } from './github/repos.ts'
 import { loadRepoDocs, type LoadResult } from './github/repoSource.ts'
 
@@ -42,7 +43,7 @@ const savedFolder = (name: string) => idbGet<Saved>('folders', name)
 
 export async function listProjects(): Promise<ProjectRef[]> {
   const saved = await savedFolders()
-  const repos = (await getStoredRepos().catch(() => [])).filter((r) => r.remembered)
+  const repos = githubEnabled ? (await getStoredRepos().catch(() => [])).filter((r) => r.remembered) : []
   return [
     ...saved.map((s) => ({ name: s.name, path: 'Carpeta local', kind: 'handle' as const, root: s.root })),
     ...[...memory.entries()].map(([name, m]) => ({ name, path: 'Carpeta local (solo esta pestaña)', kind: 'files' as const, root: m.root })),

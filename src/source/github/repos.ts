@@ -1,5 +1,6 @@
-import { idbDelete, idbGet, idbGetAll, idbPut } from '../db.ts'
+import { idbGet, idbGetAll, idbPut } from '../db.ts'
 import type { DocsKind, GhRepo } from './api.ts'
+import { idbCache, type RepoCache } from './cache.ts'
 
 export interface StoredRepo extends GhRepo {
   remembered: boolean
@@ -15,8 +16,11 @@ export async function rememberRepo(r: GhRepo): Promise<void> {
 }
 
 /** Stop listing the repo and drop its offline copy. Does not touch localStorage. */
-export async function forgetRepo(fullName: string): Promise<void> {
+export async function forgetRepo(fullName: string, cache: RepoCache = idbCache): Promise<void> {
   const prev = await idbGet<StoredRepo>('gh-repos', fullName)
   if (prev) await putStoredRepo({ ...prev, remembered: false })
-  await idbDelete('gh-snapshots', fullName)
+  await cache.deleteSnapshot(fullName)
+  const keep = new Set<string>()
+  for (const s of await cache.allSnapshots()) for (const f of s.files) keep.add(f.sha)
+  await cache.purgeBlobs(keep)
 }
