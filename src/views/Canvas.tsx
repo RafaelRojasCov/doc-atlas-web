@@ -19,6 +19,7 @@ import '@xyflow/react/dist/style.css'
 import { ArrowDownUp, ArrowLeftRight, Download, FileText, Hash, LayoutGrid, PenTool, Workflow } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StatusBadge } from '../components/chips.tsx'
+import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import { DrawioEditor } from '../components/DrawioEditor.tsx'
 import { fileStem, toDrawio } from '../core/drawio.ts'
 import type { GNode, Graph, GraphDir, Positions } from '../core/graph.ts'
@@ -57,6 +58,7 @@ function CanvasInner() {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<AtlasData>>([])
   const [savedAt, setSavedAt] = useState<string | null>(null)
   const [edited, setEdited] = useState<string | null>(null)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [drawio, setDrawio] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const saveTimer = useRef<number | undefined>(undefined)
@@ -242,15 +244,26 @@ function CanvasInner() {
         {edited && (
           <button
             className="text-violet-500 hover:underline"
-            onClick={async () => {
-              if (!project || !confirm('¿Descartar la versión editada en draw.io y volver a generar desde los documentos?')) return
-              await writeWorkspace(project, `${stem}.drawio`, '')
-              setEdited(null)
-            }}
+            onClick={() => setConfirmDiscard(true)}
           >
             Descartar edición de draw.io
           </button>
         )}
+        <ConfirmDialog
+          open={confirmDiscard}
+          tone="danger"
+          title="¿Descartar la edición de draw.io?"
+          confirmLabel="Descartar y regenerar"
+          onCancel={() => setConfirmDiscard(false)}
+          onConfirm={async () => {
+            setConfirmDiscard(false)
+            if (!project) return
+            await writeWorkspace(project, `${stem}.drawio`, '')
+            setEdited(null)
+          }}
+        >
+          <p>Se perderán los cambios hechos en draw.io y el diagrama se volverá a generar desde los documentos.</p>
+        </ConfirmDialog>
         {msg && <span className="ml-auto truncate text-emerald-600 dark:text-emerald-400">{msg}</span>}
       </div>
       <div className="relative flex-1" {...diagramRef(model, key)}>

@@ -24,18 +24,17 @@ import {
 import { useMemo, useState, type ReactNode } from 'react'
 import { FOLDER_LABEL, FOLDER_ORDER } from '../core/queries.ts'
 import { ensureAccess, forgetProject } from '../source/index.ts'
+import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { useFolderOpener } from './FolderOpener.tsx'
 import { GithubNotice } from './GithubNotice.tsx'
 import { useGithub } from '../state/github.tsx'
 import { hrefFor, useStore, type View } from '../state/store.tsx'
 
-const DISCONNECT_CONFIRM =
-  'Se borrarán la sesión, las copias descargadas y el trabajo local (lienzos, diagramas editados y avance del recorrido) de tus repos de GitHub. ¿Continuar?'
-
 export function Sidebar() {
   const { model, route, projects, goProject, setPaletteOpen, reload, theme, toggleTheme, visited, refreshProjects } = useStore()
   const [open, setOpen] = useState<Record<string, boolean>>({ product: true, architecture: true, domain: true })
   const [menu, setMenu] = useState(false)
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false)
   const gh = useGithub()
   // the welcome screen shows the GitHub notice itself
   const onWelcome = !route.project || !projects.some((p) => p.name === route.project)
@@ -148,7 +147,7 @@ export function Sidebar() {
                 <MenuBtn
                   onClick={() => {
                     setMenu(false)
-                    if (confirm(DISCONNECT_CONFIRM)) void gh.logout()
+                    setConfirmDisconnect(true)
                   }}
                 >
                   <LogOut size={14} /> Desconectar GitHub
@@ -159,6 +158,23 @@ export function Sidebar() {
         </AnimatePresence>
         {folder.ui}
         {!onWelcome && <GithubNotice className="mt-2" />}
+        <ConfirmDialog
+          open={confirmDisconnect}
+          tone="danger"
+          title="¿Desconectar GitHub?"
+          confirmLabel="Desconectar"
+          onCancel={() => setConfirmDisconnect(false)}
+          onConfirm={() => {
+            setConfirmDisconnect(false)
+            void gh.logout()
+          }}
+        >
+          <p>
+            Se borrarán de este navegador la sesión, las copias descargadas y el trabajo local de tus repos de GitHub: lienzos,
+            diagramas editados y avance del recorrido.
+          </p>
+          <p>Tus carpetas locales no se tocan.</p>
+        </ConfirmDialog>
       </div>
 
       <div className="flex gap-1.5 p-3 pb-1">
