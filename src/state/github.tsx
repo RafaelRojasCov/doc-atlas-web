@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { github } from '../source/github/api.ts'
+import { GithubLoading, type GithubLoadingPhase } from '../components/GithubLoading.tsx'
 import { GithubRepoPicker } from '../components/GithubRepoPicker.tsx'
 import { githubEnabled, INSTALL_URL } from '../source/github/config.ts'
 import { disconnectGithub } from '../source/github/disconnect.ts'
@@ -43,6 +44,8 @@ export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null;
     return null
   })
   const [picker, setPicker] = useState(false)
+  // full-screen wait from GitHub's return until the app is usable or we leave to install the App
+  const [loading, setLoading] = useState<GithubLoadingPhase | null>(() => (githubEnabled && oauth?.kind === 'code' ? 'signing-in' : null))
   // back from installing the App: open the picker if signed in, otherwise suggest signing in (decided once the session is read)
   const installedReturn = useRef(githubEnabled && oauth?.kind === 'installed')
   const hadSession = useRef(false)
@@ -96,11 +99,16 @@ export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null;
         await authDeps.save(sessionFromTokens(t, u, Date.now()))
         // signed in but the App reads no repo yet: go choose repos on GitHub, which comes back to the Setup URL
         if (INSTALL_URL && (await github.countInstallations().catch(() => -1)) === 0) {
+          setLoading('to-install')
+          // a beat to read why we're leaving
+          await new Promise((r) => setTimeout(r, 1200))
           location.assign(INSTALL_URL)
           return
         }
+        setLoading(null)
         afterSignIn.current()
       } catch (e) {
+        setLoading(null)
         setNotice(`No se pudo entrar con GitHub: ${e instanceof Error ? e.message : String(e)}`)
       } finally {
         setBusy(false)
@@ -145,6 +153,7 @@ export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null;
   return (
     <Ctx.Provider value={value}>
       {children}
+      <GithubLoading phase={loading} />
       {user && <GithubRepoPicker open={picker} onClose={() => setPicker(false)} />}
     </Ctx.Provider>
   )
