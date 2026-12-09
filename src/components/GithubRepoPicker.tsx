@@ -2,23 +2,30 @@ import { AnimatePresence, motion } from 'motion/react'
 import { GitBranch, Loader2, Lock, Search, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { github } from '../source/github/api.ts'
-import { INSTALL_URL, INSTALLATIONS_URL } from '../source/github/config.ts'
+import { INSTALLATIONS_URL, SETUP_URL } from '../source/github/config.ts'
+import type { PopupMode } from '../source/github/popup.ts'
 import { needsDetection, pickerList } from '../source/github/picker.ts'
 import { getStoredRepos, mergeStoredRepos, rememberRepo, updateDetection, type StoredRepo } from '../source/github/repos.ts'
 import { SessionExpiredError } from '../source/github/session.ts'
 import { useStore } from '../state/store.tsx'
 
-// without the App's slug, the list of your Apps, where «Install App» is
-const SETUP_URL = INSTALL_URL ?? 'https://github.com/settings/apps'
 const CONCURRENCY = 4
 
+interface Props {
+  onClose(): void
+  /** Open GitHub in the popup; false if the browser blocked it, and then the link is followed as usual. */
+  onGithub(mode: PopupMode): boolean
+  /** Changes when the repos the App can read may have: list them again. */
+  version: number
+}
+
 /** Repos the GitHub App can read that have a docs/ folder. Detection runs in the background and is cached per push. */
-export function GithubRepoPicker({ open, onClose }: { open: boolean; onClose(): void }) {
-  return <AnimatePresence>{open && <PickerDialog key="gh-picker" onClose={onClose} />}</AnimatePresence>
+export function GithubRepoPicker({ open, ...props }: Props & { open: boolean }) {
+  return <AnimatePresence>{open && <PickerDialog key="gh-picker" {...props} />}</AnimatePresence>
 }
 
 /** Mounted only while open, so every opening starts fresh. */
-function PickerDialog({ onClose }: { onClose(): void }) {
+function PickerDialog({ onClose, onGithub, version }: Props) {
   const { refreshProjects, goProject } = useStore()
   const [repos, setRepos] = useState<StoredRepo[]>([])
   const [query, setQuery] = useState('')
@@ -62,6 +69,10 @@ function PickerDialog({ onClose }: { onClose(): void }) {
       const stored = await getStoredRepos().catch(() => [] as StoredRepo[])
       if (cancelled()) return
       setRepos(stored)
+      setListing(true)
+      setPending(0)
+      setError(null)
+      setNotInstalled(false)
       try {
         const listed = await github.listRepos()
         if (cancelled()) return
@@ -84,7 +95,7 @@ function PickerDialog({ onClose }: { onClose(): void }) {
     return () => {
       unmounted = true
     }
-  }, [])
+  }, [version])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -184,6 +195,9 @@ function PickerDialog({ onClose }: { onClose(): void }) {
               </p>
               <a
                 href={SETUP_URL}
+                onClick={(e) => {
+                  if (onGithub('install')) e.preventDefault()
+                }}
                 className="flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-500"
               >
                 <GitBranch size={16} /> Elegir repos en GitHub
@@ -197,7 +211,15 @@ function PickerDialog({ onClose }: { onClose(): void }) {
           )}
         </div>
         <div className="border-t border-zinc-200 px-5 py-3 text-xs dark:border-zinc-800">
-          <a href={INSTALLATIONS_URL} target="_blank" rel="noreferrer" className="text-violet-500 underline">
+          <a
+            href={INSTALLATIONS_URL}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => {
+              if (onGithub('manage')) e.preventDefault()
+            }}
+            className="text-violet-500 underline"
+          >
             ¿Falta un repo?
           </a>
           <span className="text-zinc-500"> Elige qué repos puede leer la App en GitHub.</span>

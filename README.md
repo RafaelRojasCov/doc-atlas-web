@@ -80,15 +80,16 @@ En GitHub: Settings → Developer settings → GitHub Apps → New GitHub App.
 | Setup URL | `https://docs-viewer.rafaelrojas.dev/`: al terminar de instalar, GitHub te devuelve a Doc Atlas |
 | Expire user authorization tokens | Activado |
 | Request user authorization (OAuth) during installation | Desactivado |
-| Redirect on update | Desactivado |
+| Redirect on update | Activado: al cambiar los repos, GitHub vuelve a Doc Atlas y la ventana se cierra sola |
 | Webhook | Desactivado |
 | Permisos de repositorio | Contents: Read-only y Metadata: Read-only |
 | Where can this GitHub App be installed? | Only on this account |
 
 Crea un Client secret y guarda el Client ID y el nombre de la App en su dirección
 (`github.com/apps/<nombre>`). Autorizar la App no le da acceso a ningún repo: hay que **instalarla**
-y elegir los repos. Si al entrar con GitHub no está instalada, Doc Atlas te lleva a instalarla y
-GitHub te devuelve con el selector de repos abierto.
+y elegir los repos. Todo pasa en una ventana emergente, sin salir de Doc Atlas: si al entrar con GitHub
+la App no está instalada, la misma ventana sigue a instalarla y al cerrarse se abre el selector de repos.
+Si el navegador bloquea la ventana, se usa la misma pestaña.
 
 ### 2. Desplegar el Worker
 

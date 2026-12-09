@@ -8,5 +8,7 @@ export const GITHUB_APP_SLUG: string = (import.meta.env.VITE_GITHUB_APP_SLUG ?? 
 export const INSTALL_URL: string | null = GITHUB_APP_SLUG
   ? `https://github.com/apps/${encodeURIComponent(GITHUB_APP_SLUG)}/installations/new`
   : null
+/** INSTALL_URL or, without the slug, the list of your Apps, where «Install App» is. */
+export const SETUP_URL: string = INSTALL_URL ?? 'https://github.com/settings/apps'
 /** Existing installations, to change which repos the App can read. */
 export const INSTALLATIONS_URL = 'https://github.com/settings/installations'
