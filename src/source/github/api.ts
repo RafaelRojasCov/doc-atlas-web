@@ -24,6 +24,8 @@ export class GhHttpError extends Error {
 export interface GhApi {
   getUser(token?: string): Promise<{ login: string; avatarUrl: string }>
   listRepos(): Promise<GhRepo[]>
+  /** How many installations of the App this user can see: 0 means it can read no repo yet. */
+  countInstallations(): Promise<number>
   detectDocs(r: GhRepo): Promise<DocsKind>
   headTree(fullName: string, branch: string): Promise<{ commitSha: string; treeSha: string }>
   tree(fullName: string, treeSha: string): Promise<{ entries: TreeEntry[]; truncated: boolean }>
@@ -112,6 +114,10 @@ export function createApi(deps: { auth?: AuthDeps; fetch?: typeof fetch } = {}):
         }
       }
       return repos
+    },
+
+    async countInstallations() {
+      return (await json<{ total_count: number }>('/user/installations?per_page=1')).total_count
     },
 
     async detectDocs(r) {

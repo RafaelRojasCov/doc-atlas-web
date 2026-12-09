@@ -26,7 +26,6 @@ import { FOLDER_LABEL, FOLDER_ORDER } from '../core/queries.ts'
 import { ensureAccess, forgetProject } from '../source/index.ts'
 import { useFolderOpener } from './FolderOpener.tsx'
 import { GithubNotice } from './GithubNotice.tsx'
-import { GithubRepoPicker } from './GithubRepoPicker.tsx'
 import { useGithub } from '../state/github.tsx'
 import { hrefFor, useStore, type View } from '../state/store.tsx'
 
@@ -37,7 +36,6 @@ export function Sidebar() {
   const { model, route, projects, goProject, setPaletteOpen, reload, theme, toggleTheme, visited, refreshProjects } = useStore()
   const [open, setOpen] = useState<Record<string, boolean>>({ product: true, architecture: true, domain: true })
   const [menu, setMenu] = useState(false)
-  const [picker, setPicker] = useState(false)
   const gh = useGithub()
   // the welcome screen shows the GitHub notice itself
   const onWelcome = !route.project || !projects.some((p) => p.name === route.project)
@@ -121,7 +119,7 @@ export function Sidebar() {
                 <MenuBtn
                   onClick={() => {
                     setMenu(false)
-                    setPicker(true)
+                    gh.openPicker()
                   }}
                 >
                   <GitBranch size={14} /> Abrir repo de GitHub…
@@ -160,7 +158,6 @@ export function Sidebar() {
           )}
         </AnimatePresence>
         {folder.ui}
-        {gh.user && <GithubRepoPicker open={picker} onClose={() => setPicker(false)} />}
         {!onWelcome && <GithubNotice className="mt-2" />}
       </div>
 

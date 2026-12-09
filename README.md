@@ -75,7 +75,9 @@ En GitHub: Settings → Developer settings → GitHub Apps → New GitHub App.
 
 | Ajuste | Valor |
 |---|---|
-| Callback URL | `https://docs-viewer.rafaelrojas.dev/` y `http://127.0.0.1:5199/` (si es un fork, tu propio dominio) |
+| Redirect URI | `https://docs-viewer.rafaelrojas.dev/` (si es un fork, tu propio dominio, con `/` final) |
+| Redirect URI adicional (opcional) | `http://127.0.0.1:5199/`, para entrar desde `pnpm dev`. Se añade con «Add Redirect URI» |
+| Setup URL | `https://docs-viewer.rafaelrojas.dev/`: al terminar de instalar, GitHub te devuelve a Doc Atlas |
 | Expire user authorization tokens | Activado |
 | Request user authorization (OAuth) during installation | Desactivado |
 | Redirect on update | Desactivado |
@@ -83,8 +85,10 @@ En GitHub: Settings → Developer settings → GitHub Apps → New GitHub App.
 | Permisos de repositorio | Contents: Read-only y Metadata: Read-only |
 | Where can this GitHub App be installed? | Only on this account |
 
-Crea un Client secret y guarda el Client ID. Después **instala la App** en tu cuenta eligiendo los
-repos que quieres ver. Instálala antes de pulsar «Entrar con GitHub».
+Crea un Client secret y guarda el Client ID y el nombre de la App en su dirección
+(`github.com/apps/<nombre>`). Autorizar la App no le da acceso a ningún repo: hay que **instalarla**
+y elegir los repos. Si al entrar con GitHub no está instalada, Doc Atlas te lleva a instalarla y
+GitHub te devuelve con el selector de repos abierto.
 
 ### 2. Desplegar el Worker
 
@@ -92,7 +96,7 @@ La configuración está en `worker/wrangler.jsonc` (`name: "doc-atlas-auth"`):
 
 | Variable | Qué poner |
 |---|---|
-| `GITHUB_CLIENT_ID` | El Client ID de la App (viene vacío: rellénalo) |
+| `GITHUB_CLIENT_ID` | El Client ID de la App (si es un fork, el tuyo) |
 | `ALLOWED_ORIGINS` | `https://docs-viewer.rafaelrojas.dev,http://127.0.0.1:5199` |
 | `ALLOWED_REDIRECT_URIS` | `https://docs-viewer.rafaelrojas.dev/,http://127.0.0.1:5199/` |
 
@@ -114,6 +118,7 @@ pnpm exec wrangler deploy
 |---|---|
 | `VITE_GITHUB_CLIENT_ID` | El Client ID de la App |
 | `VITE_GITHUB_AUTH_URL` | La URL del Worker, sin `/` final |
+| `VITE_GITHUB_APP_SLUG` | Opcional: el nombre de la App en `github.com/apps/<nombre>`. Sin él, Doc Atlas no puede llevarte a instalarla |
 
 - **En local:** ponlas en `.env.local` (hay un modelo en `.env.example`) y reinicia `pnpm dev`.
 - **En producción:** añádelas como *variables* del repositorio (Settings → Secrets and variables →

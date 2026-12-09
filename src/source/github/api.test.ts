@@ -104,6 +104,13 @@ describe('createApi', () => {
     expect(repos[150].fullName).toBe('x/y')
   })
 
+  it('countInstallations lee total_count de las instalaciones del usuario', async () => {
+    const api = (body: unknown) =>
+      createApi({ auth: memAuth(session('t')), fetch: fakeFetch({ '/user/installations?per_page=1': ok(body) }).fn })
+    expect(await api({ total_count: 0, installations: [] }).countInstallations()).toBe(0)
+    expect(await api({ total_count: 2, installations: [{ id: 1 }] }).countInstallations()).toBe(2)
+  })
+
   it('detectDocs distingue none, docs y discovery', async () => {
     const api = (routes: Record<string, (c: Call) => Response>) =>
       createApi({ auth: memAuth(session('t')), fetch: fakeFetch(routes).fn })

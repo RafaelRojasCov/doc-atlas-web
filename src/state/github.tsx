@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { github } from '../source/github/api.ts'
-import { githubEnabled } from '../source/github/config.ts'
+import { GithubRepoPicker } from '../components/GithubRepoPicker.tsx'
+import { githubEnabled, INSTALL_URL } from '../source/github/config.ts'
 import { disconnectGithub } from '../source/github/disconnect.ts'
 import { startLogin, type OAuthReturn } from '../source/github/oauth.ts'
 import { authDeps, exchangeCode, SESSION_EVENT, sessionFromTokens, type Session } from '../source/github/session.ts'
@@ -22,6 +23,7 @@ interface Github {
   login(): void
   logout(): Promise<void>
   dismissNotice(): void
+  openPicker(): void
 }
 
 const Ctx = createContext<Github | null>(null)
@@ -38,9 +40,11 @@ export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null;
   const [notice, setNoticeState] = useState<{ text: string; kind: GithubNoticeKind } | null>(() => {
     if (!githubEnabled) return null
     if (oauth?.kind === 'error') return { text: oauth.message, kind: 'info' }
-    if (oauth?.kind === 'installed') return { text: 'GitHub App instalada. Pulsa «Entrar con GitHub» para conectarla.', kind: 'info' }
     return null
   })
+  const [picker, setPicker] = useState(false)
+  // back from installing the App: open the picker if signed in, otherwise suggest signing in (decided once the session is read)
+  const installedReturn = useRef(githubEnabled && oauth?.kind === 'installed')
   const hadSession = useRef(false)
   const loggingOut = useRef(false)
   const oauthTaken = useRef(false)
@@ -62,6 +66,12 @@ export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null;
     const load = async () => {
       const s = await authDeps.load().catch(() => undefined)
       if (!alive) return
+      if (installedReturn.current) {
+        installedReturn.current = false
+        if (s) setPicker(true)
+        else setNoticeState({ text: 'GitHub App instalada. Pulsa «Entrar con GitHub» para conectarla.', kind: 'info' })
+      }
+      if (!s) setPicker(false)
       if (s) setNoticeState((n) => (n?.kind === 'expired' ? null : n))
       else if (hadSession.current && !loggingOut.current) setNoticeState({ text: 'La sesión de GitHub caducó', kind: 'expired' })
       hadSession.current = !!s
@@ -84,6 +94,11 @@ export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null;
         const t = await exchangeCode(oauth.code, oauth.verifier, oauth.redirectUri)
         const u = await github.getUser(t.access_token)
         await authDeps.save(sessionFromTokens(t, u, Date.now()))
+        // signed in but the App reads no repo yet: go choose repos on GitHub, which comes back to the Setup URL
+        if (INSTALL_URL && (await github.countInstallations().catch(() => -1)) === 0) {
+          location.assign(INSTALL_URL)
+          return
+        }
         afterSignIn.current()
       } catch (e) {
         setNotice(`No se pudo entrar con GitHub: ${e instanceof Error ? e.message : String(e)}`)
@@ -125,6 +140,12 @@ export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null;
     login,
     logout,
     dismissNotice: () => setNotice(null),
+    openPicker: () => setPicker(true),
   }
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      {user && <GithubRepoPicker open={picker} onClose={() => setPicker(false)} />}
+    </Ctx.Provider>
+  )
 }

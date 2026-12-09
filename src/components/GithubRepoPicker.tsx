@@ -2,12 +2,14 @@ import { AnimatePresence, motion } from 'motion/react'
 import { GitBranch, Loader2, Lock, Search, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { github } from '../source/github/api.ts'
+import { INSTALL_URL, INSTALLATIONS_URL } from '../source/github/config.ts'
 import { needsDetection, pickerList } from '../source/github/picker.ts'
 import { getStoredRepos, mergeStoredRepos, rememberRepo, updateDetection, type StoredRepo } from '../source/github/repos.ts'
 import { SessionExpiredError } from '../source/github/session.ts'
 import { useStore } from '../state/store.tsx'
 
-const INSTALLATIONS_URL = 'https://github.com/settings/installations'
+// without the App's slug, the list of your Apps, where «Install App» is
+const SETUP_URL = INSTALL_URL ?? 'https://github.com/settings/apps'
 const CONCURRENCY = 4
 
 /** Repos the GitHub App can read that have a docs/ folder. Detection runs in the background and is cached per push. */
@@ -23,6 +25,8 @@ function PickerDialog({ onClose }: { onClose(): void }) {
   const [listing, setListing] = useState(true)
   const [pending, setPending] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  // the App is installed nowhere: nothing to list until repos are chosen on GitHub
+  const [notInstalled, setNotInstalled] = useState(false)
   // set when a repo is chosen: background work stops writing before the choice is stored
   const stopped = useRef(false)
 
@@ -61,6 +65,10 @@ function PickerDialog({ onClose }: { onClose(): void }) {
       try {
         const listed = await github.listRepos()
         if (cancelled()) return
+        if (!listed.length && (await github.countInstallations().catch(() => -1)) === 0) {
+          if (cancelled()) return
+          setNotInstalled(true)
+        }
         const merged = await mergeStoredRepos(listed)
         if (cancelled()) return
         setRepos(merged)
@@ -167,7 +175,22 @@ function PickerDialog({ onClose }: { onClose(): void }) {
               {r.description && <span className="truncate text-xs text-zinc-500">{r.description}</span>}
             </button>
           ))}
-          {!shown.length && !searching && (
+          {notInstalled && !searching && (
+            <div className="flex flex-col items-center gap-3 px-2.5 py-6 text-center text-sm text-zinc-500">
+              <p>
+                La App todavía no puede leer ningún repo.
+                <br />
+                Instálala en GitHub y elige qué repos puede leer.
+              </p>
+              <a
+                href={SETUP_URL}
+                className="flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-500"
+              >
+                <GitBranch size={16} /> Elegir repos en GitHub
+              </a>
+            </div>
+          )}
+          {!notInstalled && !shown.length && !searching && (
             <div className="px-2.5 py-6 text-center text-sm text-zinc-500">
               {query.trim() ? 'Ningún repo coincide con la búsqueda.' : 'Ningún repo con una carpeta docs/ todavía.'}
             </div>

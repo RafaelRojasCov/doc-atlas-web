@@ -2,8 +2,10 @@
   "name": "doc-atlas-auth",
   "main": "src/index.ts",
   "compatibility_date": "2025-01-01",
+  "workers_dev": true,
+  "preview_urls": false,
   "vars": {
-    "GITHUB_CLIENT_ID": "",
+    "GITHUB_CLIENT_ID": "Iv23liiz3S95WKdpvIT7",
     "ALLOWED_ORIGINS": "https://docs-viewer.rafaelrojas.dev,http://127.0.0.1:5199",
     "ALLOWED_REDIRECT_URIS": "https://docs-viewer.rafaelrojas.dev/,http://127.0.0.1:5199/"
   }

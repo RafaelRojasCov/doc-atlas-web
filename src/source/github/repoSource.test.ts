@@ -42,6 +42,7 @@ function fake(files: Fake['files']): Fake {
     api: {
       getUser: async () => ({ login: 'x', avatarUrl: '' }),
       listRepos: async () => [],
+      countInstallations: async () => 1,
       detectDocs: async () => 'docs',
       headTree: async () => {
         f.calls.head++

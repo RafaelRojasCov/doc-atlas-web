@@ -1,8 +1,6 @@
 import { BookOpenCheck, Clapperboard, FolderOpen, GitBranch, Loader2, Lock, Sparkles } from 'lucide-react'
-import { useState } from 'react'
 import { useFolderOpener } from '../components/FolderOpener.tsx'
 import { GithubNotice } from '../components/GithubNotice.tsx'
-import { GithubRepoPicker } from '../components/GithubRepoPicker.tsx'
 import { githubEnabled } from '../source/github/config.ts'
 import { canPickDirectory, DEMO, ensureAccess } from '../source/index.ts'
 import { useGithub } from '../state/github.tsx'
@@ -13,7 +11,6 @@ export const SKILL_URL = 'https://github.com/RafaelRojasCov/discovery-architectu
 export function Welcome() {
   const { refreshProjects, goProject, projects } = useStore()
   const gh = useGithub()
-  const [picker, setPicker] = useState(false)
   const recent = projects.filter((p) => p.kind !== 'demo')
   const folder = useFolderOpener(async (p) => {
     await refreshProjects()
@@ -43,7 +40,7 @@ export function Welcome() {
         )}
         {gh.user && (
           <button
-            onClick={() => setPicker(true)}
+            onClick={() => gh.openPicker()}
             className="flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
           >
             <GitBranch size={16} /> Abrir repo de GitHub…
@@ -113,7 +110,6 @@ export function Welcome() {
       </div>
 
       {folder.ui}
-      {gh.user && <GithubRepoPicker open={picker} onClose={() => setPicker(false)} />}
     </div>
   )
 }
