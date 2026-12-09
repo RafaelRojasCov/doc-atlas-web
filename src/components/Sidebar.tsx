@@ -31,7 +31,7 @@ import { useGithub } from '../state/github.tsx'
 import { hrefFor, useStore, type View } from '../state/store.tsx'
 
 export function Sidebar() {
-  const { model, route, projects, goProject, setPaletteOpen, reload, theme, toggleTheme, visited, refreshProjects } = useStore()
+  const { model, route, projects, goProject, closeProject, setPaletteOpen, reload, theme, toggleTheme, visited, refreshProjects } = useStore()
   const [open, setOpen] = useState<Record<string, boolean>>({ product: true, architecture: true, domain: true })
   const [menu, setMenu] = useState(false)
   const [confirmDisconnect, setConfirmDisconnect] = useState(false)
@@ -58,10 +58,10 @@ export function Sidebar() {
   return (
     <aside className="flex w-72 shrink-0 flex-col border-r border-zinc-200 bg-white/70 dark:border-zinc-800/80 dark:bg-zinc-900/40">
       {/* project switcher */}
-      <div className="relative border-b border-zinc-200 p-3 dark:border-zinc-800/80">
+      <div className="relative flex items-center gap-1 border-b border-zinc-200 p-3 dark:border-zinc-800/80">
         <button
           onClick={() => setMenu((m) => !m)}
-          className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70"
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70"
         >
           <div className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-violet-500 to-amber-400 text-sm font-bold text-white shadow">
             {(route.project || '?').slice(0, 1).toUpperCase()}
@@ -72,6 +72,19 @@ export function Sidebar() {
           </div>
           <ChevronDown size={15} className="text-zinc-400" />
         </button>
+        {!onWelcome && (
+          <button
+            title="Cerrar proyecto"
+            aria-label="Cerrar proyecto"
+            onClick={() => {
+              setMenu(false)
+              closeProject()
+            }}
+            className="grid size-8 shrink-0 place-items-center rounded-lg text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-200"
+          >
+            <X size={16} />
+          </button>
+        )}
         <AnimatePresence>
           {menu && (
             <motion.div
@@ -134,15 +147,16 @@ export function Sidebar() {
                   <GitBranch size={14} /> Entrar con GitHub
                 </MenuBtn>
               )}
-              <button
-                onClick={() => {
-                  setMenu(false)
-                  location.hash = '#/'
-                }}
-                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
-              >
-                <Home size={14} /> Pantalla de inicio
-              </button>
+              {!onWelcome && (
+                <MenuBtn
+                  onClick={() => {
+                    setMenu(false)
+                    closeProject()
+                  }}
+                >
+                  <X size={14} /> Cerrar proyecto
+                </MenuBtn>
+              )}
               {gh.user && (
                 <MenuBtn
                   onClick={() => {

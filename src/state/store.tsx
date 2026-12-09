@@ -38,6 +38,8 @@ interface Store {
   route: Route
   go: (view: View, arg?: string, params?: Record<string, string>) => void
   goProject: (name: string) => void
+  /** Back to the welcome screen, and stay there on the next visit (forgets the last project). */
+  closeProject: () => void
   reload: () => void
   tour: TourStep[]
   sequence: { path: string; step: TourStep }[]
@@ -144,6 +146,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     goProject: (name) => {
       location.hash = hrefFor(name, 'home')
+    },
+    closeProject: () => {
+      localStorage.removeItem('doc-atlas:last')
+      location.hash = '#/'
     },
     reload: () => setNonce((n) => n + 1),
     tour,
