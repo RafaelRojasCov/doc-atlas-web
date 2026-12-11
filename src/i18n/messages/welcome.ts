@@ -12,7 +12,7 @@ export default {
     'welcome.connectedAs': 'Conectado a GitHub como',
     'welcome.recent': 'Recientes',
     'welcome.privacy':
-      'Todo ocurre en tu navegador: los archivos se leen localmente y no se suben a ningún servidor, aunque el diálogo del navegador diga «subir». Funciona sin conexión y nunca escribe en la carpeta.',
+      'Todo ocurre en tu navegador: los archivos se leen localmente y no se suben a ningún servidor, aunque el diálogo del navegador diga «subir». Funciona sin conexión y solo escribe en la carpeta si tú pides guardar un diagrama editado.',
     'welcome.privacyGithub':
       ' Si entras con GitHub, los documentos se leen directo de GitHub desde tu navegador; el canje y la renovación del token pasan por un Worker que no guarda nada. «Desconectar GitHub» borra la sesión, las copias y el trabajo local.',
     'welcome.privacyForget': ' En este navegador la carpeta se olvida al cerrar la pestaña (Chrome y Edge la recuerdan).',
@@ -32,7 +32,7 @@ export default {
     'welcome.connectedAs': 'Connected to GitHub as',
     'welcome.recent': 'Recent',
     'welcome.privacy':
-      'Everything happens in your browser: files are read locally and never uploaded to any server, even if the browser dialog says “upload”. It works offline and never writes to the folder.',
+      'Everything happens in your browser: files are read locally and never uploaded to any server, even if the browser dialog says “upload”. It works offline and only writes to the folder if you ask it to save an edited diagram.',
     'welcome.privacyGithub':
       ' If you sign in with GitHub, documents are read straight from GitHub in your browser; the token exchange and renewal go through a Worker that stores nothing. “Disconnect GitHub” deletes the session, the copies and the local work.',
     'welcome.privacyForget': ' In this browser the folder is forgotten when you close the tab (Chrome and Edge remember it).',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createApi, GhHttpError, type GhRepo } from './api'
+import { createApi, GhHttpError, WriteDeniedError, type GhRepo } from './api'
 import type { AuthDeps, Session } from './session'
 import { docsEntries } from './tree'
 
@@ -35,15 +35,18 @@ const session = (accessToken: string): Session => ({
 interface Call {
   url: string
   headers: Record<string, string>
+  method: string
+  body?: string
 }
 
 function fakeFetch(routes: Record<string, (call: Call) => Response>) {
   const calls: Call[] = []
   const fn = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input).replace('https://api.github.com', '')
-    const call = { url, headers: { ...(init?.headers as Record<string, string>) } }
+    const method = init?.method ?? 'GET'
+    const call = { url, method, body: init?.body as string | undefined, headers: { ...(init?.headers as Record<string, string>) } }
     calls.push(call)
-    const route = routes[url]
+    const route = routes[`${method} ${url}`] ?? routes[url]
     if (!route) throw new Error(`ruta no prevista: ${url}`)
     return route(call)
   }) as typeof fetch
@@ -158,5 +161,76 @@ describe('createApi', () => {
     const text = await createApi({ auth: memAuth(session('t')), fetch: fn }).blob('o/r', 'abc')
     expect(text).toBe('# hola')
     expect(calls[0].headers.Accept).toBe('application/vnd.github.raw+json')
+  })
+
+  describe('proposeFile', () => {
+    const proposal = {
+      fullName: 'o/r',
+      baseBranch: 'main',
+      path: 'docs/diagrams/modules.drawio',
+      content: '<mxfile>ñ</mxfile>',
+      branch: 'doc-atlas/modules-1',
+      title: 'docs: update',
+      body: 'body',
+    }
+    const created = (body: unknown) => () => new Response(JSON.stringify(body), { status: 201 })
+    const base = {
+      '/repos/o/r/branches/main': ok({ commit: { sha: 'c1' } }),
+      'POST /repos/o/r/git/refs': created({}),
+      'PUT /repos/o/r/contents/docs/diagrams/modules.drawio': created({}),
+      'POST /repos/o/r/pulls': created({ html_url: 'https://github.com/o/r/pull/7', number: 7 }),
+    }
+
+    it('crea la rama, sube el archivo (UTF-8 en base64) y abre el PR', async () => {
+      const { fn, calls } = fakeFetch({
+        ...base,
+        '/repos/o/r/contents/docs/diagrams/modules.drawio?ref=main': status(404),
+      })
+      const pr = await createApi({ auth: memAuth(session('t')), fetch: fn }).proposeFile(proposal)
+      expect(pr).toEqual({ url: 'https://github.com/o/r/pull/7', number: 7, branch: 'doc-atlas/modules-1' })
+      const ref = calls.find((c) => c.url.endsWith('/git/refs'))!
+      expect(JSON.parse(ref.body!)).toEqual({ ref: 'refs/heads/doc-atlas/modules-1', sha: 'c1' })
+      const put = JSON.parse(calls.find((c) => c.method === 'PUT')!.body!)
+      expect(put.branch).toBe('doc-atlas/modules-1')
+      expect(put.sha).toBeUndefined()
+      expect(new TextDecoder().decode(Uint8Array.from(atob(put.content), (c) => c.charCodeAt(0)))).toBe(proposal.content)
+      expect(JSON.parse(calls.find((c) => c.url.endsWith('/pulls'))!.body!)).toMatchObject({ head: 'doc-atlas/modules-1', base: 'main' })
+    })
+
+    it('si el archivo ya existe manda su sha para reemplazarlo', async () => {
+      const { fn, calls } = fakeFetch({
+        ...base,
+        '/repos/o/r/contents/docs/diagrams/modules.drawio?ref=main': ok({ sha: 'old' }),
+      })
+      await createApi({ auth: memAuth(session('t')), fetch: fn }).proposeFile(proposal)
+      expect(JSON.parse(calls.find((c) => c.method === 'PUT')!.body!).sha).toBe('old')
+    })
+
+    it('si la rama ya existe (422) reintenta con otro nombre', async () => {
+      let first = true
+      const { fn, calls } = fakeFetch({
+        ...base,
+        '/repos/o/r/contents/docs/diagrams/modules.drawio?ref=main': status(404),
+        'POST /repos/o/r/git/refs': () => {
+          if (first) {
+            first = false
+            return new Response('{}', { status: 422 })
+          }
+          return new Response('{}', { status: 201 })
+        },
+      })
+      const pr = await createApi({ auth: memAuth(session('t')), fetch: fn }).proposeFile(proposal)
+      expect(pr.branch).toMatch(/^doc-atlas\/modules-1-[a-z0-9]+$/)
+      expect(calls.filter((c) => c.url.endsWith('/git/refs'))).toHaveLength(2)
+    })
+
+    it('sin permiso de escritura (403) lanza WriteDeniedError', async () => {
+      const { fn } = fakeFetch({
+        ...base,
+        '/repos/o/r/contents/docs/diagrams/modules.drawio?ref=main': status(404),
+        'POST /repos/o/r/git/refs': status(403),
+      })
+      await expect(createApi({ auth: memAuth(session('t')), fetch: fn }).proposeFile(proposal)).rejects.toBeInstanceOf(WriteDeniedError)
+    })
   })
 })

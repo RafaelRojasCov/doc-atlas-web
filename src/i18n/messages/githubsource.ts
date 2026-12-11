@@ -1,6 +1,7 @@
 export default {
   es: {
     'githubsource.httpStatus': 'GitHub respondió {status}',
+    'githubsource.writeDenied': 'La GitHub App no tiene permiso para escribir en este repo. En los ajustes de la App concede «Contents» y «Pull requests» en Read and write, y acepta el cambio de permisos en https://github.com/settings/installations.',
     'githubsource.oauthMismatch': 'La respuesta de GitHub no coincide con el inicio de sesión. Vuelve a intentarlo.',
     'githubsource.truncated': 'GitHub devolvió el árbol incompleto; puede faltar algún documento.',
     'githubsource.noNetwork': 'No hay conexión con GitHub y este repo no tiene copia descargada.',
@@ -15,6 +16,7 @@ export default {
   },
   en: {
     'githubsource.httpStatus': 'GitHub responded {status}',
+    'githubsource.writeDenied': 'The GitHub App is not allowed to write to this repo. In the App settings set “Contents” and “Pull requests” to Read and write, and accept the permission change at https://github.com/settings/installations.',
     'githubsource.oauthMismatch': 'The response from GitHub does not match the sign-in. Try again.',
     'githubsource.truncated': 'GitHub returned an incomplete tree; some documents may be missing.',
     'githubsource.noNetwork': 'There is no connection to GitHub and this repo has no downloaded copy.',

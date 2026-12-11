@@ -29,6 +29,7 @@ export default {
     'ids.status.closed': 'Cerrada',
     'ids.status.unknown': '—',
     'indexer.immutable': 'Inmutable',
+    'indexer.section': 'Sección',
   },
   en: {
     'ids.chain.foundation': 'Foundation',
@@ -60,5 +61,6 @@ export default {
     'ids.status.closed': 'Closed',
     'ids.status.unknown': '—',
     'indexer.immutable': 'Immutable',
+    'indexer.section': 'Section',
   },
 }

@@ -7,6 +7,8 @@
 **Proyecto de ejemplo ficticio** incluido en Doc Atlas para probar la app. Huertia es una
 aplicación web para que los vecinos de un huerto comunitario reserven parcelas por temporada.
 
+*Versión en inglés: [demo/docs-en](https://github.com/RafaelRojasCov/doc-atlas-web/tree/main/demo/docs-en).*
+
 ## 1. Configuración del proceso
 
 | Parámetro | Valor |

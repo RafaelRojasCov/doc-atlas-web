@@ -41,6 +41,7 @@ function fake(files: Fake['files']): Fake {
     files,
     truncated: false,
     api: {
+      proposeFile: async () => ({ url: '', number: 0, branch: '' }),
       getUser: async () => ({ login: 'x', avatarUrl: '' }),
       listRepos: async () => [],
       countInstallations: async () => 1,

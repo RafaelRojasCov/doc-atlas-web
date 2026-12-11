@@ -16,7 +16,7 @@ import {
   type NodeProps,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { ArrowDownUp, ArrowLeftRight, Download, FileText, Hash, LayoutGrid, PenTool, Workflow } from 'lucide-react'
+import { ArrowDownUp, ArrowLeftRight, Download, FileText, GitPullRequest, Hash, LayoutGrid, Loader2, PenTool, Save, Workflow } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StatusBadge } from '../components/chips.tsx'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
@@ -27,6 +27,8 @@ import { canvasSources, graphFor } from '../core/graphs.ts'
 import { autoLayout, groupBoxes, nodeSize } from '../core/layout.ts'
 import { locale } from '../i18n/index.ts'
 import { useT } from '../i18n/react.tsx'
+import { githubEnabled } from '../source/github/config.ts'
+import { proposePullRequest, saveTarget, saveToFolder } from '../source/saveDiagram.ts'
 import { readWorkspace, saveAs, writeWorkspace } from '../source/workspace.ts'
 import { useStore } from '../state/store.tsx'
 
@@ -64,6 +66,8 @@ function CanvasInner() {
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [drawio, setDrawio] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
+  const [msgLink, setMsgLink] = useState<string | null>(null)
+  const [acting, setActing] = useState(false)
   const saveTimer = useRef<number | undefined>(undefined)
   const needsFit = useRef(false)
   const initialized = useNodesInitialized()
@@ -189,6 +193,29 @@ function CanvasInner() {
     if (out) setMsg(t('canvas.exported', { out }))
   }
 
+  const target = saveTarget(project, githubEnabled)
+  // one action for an edited diagram: write it to the opened folder, or propose it as a pull request
+  const publishEdit = async () => {
+    if (!edited || !project || !target || !graph) return
+    setActing(true)
+    setMsg(null)
+    setMsgLink(null)
+    try {
+      if (target === 'folder') {
+        const r = await saveToFolder(project, stem, edited)
+        setMsg(t(r.created ? 'canvas.folderCreated' : 'canvas.folderUpdated', { path: r.path }))
+      } else {
+        const r = await proposePullRequest(project, stem, edited, graph.title)
+        setMsg(t('canvas.prDone', { n: r.number }))
+        setMsgLink(r.url)
+      }
+    } catch (e) {
+      setMsg(t('canvas.actionFailed', { error: e instanceof Error ? e.message : String(e) }))
+    } finally {
+      setActing(false)
+    }
+  }
+
   return (
     <div className="flex h-screen flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200 bg-white/80 px-5 py-3 dark:border-zinc-800 dark:bg-zinc-900/60">
@@ -237,6 +264,12 @@ function CanvasInner() {
           <ToolButton primary onClick={() => graph && setDrawio(edited ?? toDrawio(graph, positions()))} title={edited ? t('canvas.openEditedTitle') : t('canvas.openCurrentTitle')}>
             <PenTool size={14} /> {edited ? t('canvas.openEdited') : t('canvas.open')}
           </ToolButton>
+          {edited && target && (
+            <ToolButton primary disabled={acting} onClick={publishEdit} title={t(target === 'folder' ? 'canvas.toFolderTitle' : 'canvas.prTitle')}>
+              {acting ? <Loader2 size={14} className="animate-spin" /> : target === 'folder' ? <Save size={14} /> : <GitPullRequest size={14} />}{' '}
+              {t(target === 'folder' ? 'canvas.toFolder' : 'canvas.pr')}
+            </ToolButton>
+          )}
         </div>
       </div>
       <div className="flex items-center gap-3 border-b border-zinc-200 bg-zinc-50 px-5 py-1.5 text-[0.7rem] text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950">
@@ -265,7 +298,16 @@ function CanvasInner() {
         >
           <p>{t('canvas.discardBody')}</p>
         </ConfirmDialog>
-        {msg && <span className="ml-auto truncate text-emerald-600 dark:text-emerald-400">{msg}</span>}
+        {msg && (
+          <span className="ml-auto flex min-w-0 items-center gap-2 text-emerald-600 dark:text-emerald-400">
+            <span className="truncate" title={msg}>{msg}</span>
+            {msgLink && (
+              <a href={msgLink} target="_blank" rel="noreferrer" className="shrink-0 font-medium text-violet-500 hover:underline">
+                {t('canvas.prOpen')}
+              </a>
+            )}
+          </span>
+        )}
       </div>
       <div className="relative flex-1" {...diagramRef(model, key)}>
         {graph ? (
@@ -326,12 +368,13 @@ function groupBy<T extends { group: string }>(list: T[]): [string, T[]][] {
   return [...m.entries()]
 }
 
-function ToolButton({ children, onClick, title, primary }: { children: React.ReactNode; onClick: () => void; title: string; primary?: boolean }) {
+function ToolButton({ children, onClick, title, primary, disabled }: { children: React.ReactNode; onClick: () => void; title: string; primary?: boolean; disabled?: boolean }) {
   return (
     <button
       onClick={onClick}
+      disabled={disabled}
       title={title}
-      className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+      className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition disabled:cursor-wait disabled:opacity-60 ${
         primary ? 'bg-violet-600 text-white hover:bg-violet-500' : 'bg-white text-zinc-700 ring-1 ring-zinc-200 hover:ring-violet-400 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-zinc-700'
       }`}
     >

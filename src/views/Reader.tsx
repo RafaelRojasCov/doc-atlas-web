@@ -107,19 +107,19 @@ export function ReaderView() {
           {(doc.header.sourceOf || doc.header.status || doc.header.refs) && (
             <div className="mb-6 grid gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-[0.82rem] dark:border-zinc-800 dark:bg-zinc-900/50">
               {doc.header.sourceOf && (
-                <HeaderLine icon={<Database size={13} />} label={t('reader.sourceOf')} line={headerLine(doc.text, /fuente de verdad/i)}>
+                <HeaderLine icon={<Database size={13} />} label={t('reader.sourceOf')} line={headerLine(doc.text, /fuente de verdad|source of truth/i)}>
                   <InlineMd text={doc.header.sourceOf} model={model} docPath={doc.path} />
                 </HeaderLine>
               )}
               {doc.header.status && (
-                <HeaderLine icon={<Workflow size={13} />} label={t('reader.status')} line={headerLine(doc.text, /^>\s*\**estado/i)}>
+                <HeaderLine icon={<Workflow size={13} />} label={t('reader.status')} line={headerLine(doc.text, /^>\s*\**(estado|status)/i)}>
                   <span className="line-clamp-3 hover:line-clamp-none">
                     <InlineMd text={doc.header.status} model={model} docPath={doc.path} />
                   </span>
                 </HeaderLine>
               )}
               {doc.header.refs && (
-                <HeaderLine icon={<Quote size={13} />} label={t('reader.refs')} line={headerLine(doc.text, /^>\s*\**referencias/i)}>
+                <HeaderLine icon={<Quote size={13} />} label={t('reader.refs')} line={headerLine(doc.text, /^>\s*\**(referencias|references)/i)}>
                   <span className="leading-7">
                     <InlineMd text={doc.header.refs} model={model} docPath={doc.path} />
                   </span>

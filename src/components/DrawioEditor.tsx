@@ -9,7 +9,7 @@ const ORIGIN = 'https://embed.diagrams.net'
 
 /**
  * draw.io editor through its embed protocol (postMessage, proto=json). The diagram comes in as XML and
- * every save goes back to `onSave`; the caller decides where it is stored (never the project's docs/).
+ * every save goes back to `onSave`; the caller decides where it is stored (the browser; the project's docs/ only when the user then asks to save to the folder or open a pull request).
  */
 export function DrawioEditor({ xml, title, dark, savedTo, onSave, onClose }: {
   xml: string

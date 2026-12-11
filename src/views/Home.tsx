@@ -36,7 +36,7 @@ export function HomeView() {
   if (!model) return null
   const readme = model.docs.get('README.md')
   const titleLine = readme?.headings.find((h) => h.level === 1)?.line
-  const statusLine = readme ? headerLine(readme.text, /estado/i) : undefined
+  const statusLine = readme ? headerLine(readme.text, /^>\s*\**(estado|status)/i) : undefined
   const nextDoc = sequence.find((s) => !visited.has(s.path)) ?? sequence[0]
   const done = sequence.filter((s) => visited.has(s.path)).length
   const example = [...model.entities.values()].find((e) => e.id.startsWith('DEC-') && e.definedIn)?.id ?? [...model.entities.keys()][0]
@@ -187,7 +187,7 @@ export function HomeView() {
           <p className="mt-1 text-sm text-zinc-500">{open.length ? t('home.openHint') : t('home.noneOpen')}</p>
           <div className="mt-3 max-h-80 space-y-1.5 overflow-y-auto">
             {open.map((e) => {
-              const blocks = Object.entries(e.columns).find(([k]) => /bloquea/i.test(k))?.[1]
+              const blocks = Object.entries(e.columns).find(([k]) => /bloquea|blocks/i.test(k))?.[1]
               return (
                 <button key={e.id} data-ref-doc={e.definedIn ?? undefined} data-line={e.line} data-line-end={e.line} data-ref-label={t('home.idDefRef')} data-ref-id={e.id} onClick={() => go('id', e.id)} className="block w-full rounded-lg px-2 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800/60">
                   <div className="flex items-center gap-2">

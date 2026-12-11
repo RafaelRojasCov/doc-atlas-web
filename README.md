@@ -35,8 +35,8 @@ It also opens any other Markdown folder, although traceability shines with this 
 ## Privacy and offline mode
 
 Everything happens in your browser. Files are read locally and **never uploaded to any server**, and the
-app never writes to the folder. Canvas layouts and edited diagrams are saved in the browser's local
-storage. The only external connection is optional: the draw.io editor (`embed.diagrams.net`) is loaded
+app only writes to the folder when you ask it to save an edited diagram (see below). Canvas layouts and
+edited diagrams are otherwise kept in the browser's local storage. The only external connection is optional: the draw.io editor (`embed.diagrams.net`) is loaded
 only if you click “Open in draw.io”.
 
 - **Signing in with GitHub is optional** (see below). If you use it, documents are read straight from your
@@ -87,7 +87,7 @@ On GitHub: Settings → Developer settings → GitHub Apps → New GitHub App.
 | Request user authorization (OAuth) during installation | Disabled |
 | Redirect on update | Enabled: when you change the repos, GitHub returns to Doc Atlas and the window closes by itself |
 | Webhook | Disabled |
-| Repository permissions | Contents: Read-only and Metadata: Read-only |
+| Repository permissions | Contents: **Read and write**, Pull requests: **Read and write** and Metadata: Read-only (the write permissions are only used by “Create pull request”; read-only still works for everything else) |
 | Where can this GitHub App be installed? | Only on this account |
 
 Create a Client secret and note down the Client ID and the App's address (`github.com/apps/<name>`).
@@ -156,6 +156,22 @@ and `node_modules` are ignored.
 
 Shortcut: **⌘K** / **Ctrl+K** searches IDs, documents and glossary terms.
 
+### Saving edited diagrams
+
+Edit a canvas in draw.io (**Open in draw.io**, then Save). The edit is kept in the browser, and a one-click
+action appears next to the button:
+
+- **Local folder** (Chrome, Edge): **Save to folder** asks for write permission and writes
+  `docs/diagrams/<name>.drawio` (or `diagrams/` if the folder has no `docs/`).
+- **GitHub repo**: **Create pull request** pushes `docs/diagrams/<name>.drawio` to a new branch
+  (`doc-atlas/<name>-<timestamp>`) and opens a pull request against the default branch. This needs the
+  GitHub App to have *Contents* and *Pull requests* set to Read and write; if you registered it earlier with
+  read-only access, update the permissions in its settings and accept the change at
+  https://github.com/settings/installations.
+- The sample project and folders opened in Firefox/Safari cannot be written: use **Export .drawio**.
+
+Nothing is written unless you click the button.
+
 ### Right-click → Copy reference
 
 In every view, right-click opens a menu that copies the exact location of what you point at, ready to
@@ -194,8 +210,8 @@ Stack: React 19, TypeScript, Vite, Tailwind CSS, Motion, Lucide, Mermaid, React 
 Every push to `main` publishes the site to GitHub Pages via `.github/workflows/pages.yml`, served on the
 custom domain `docs-viewer.rafaelrojas.dev` (configured in Settings → Pages, with a CNAME in DNS).
 
-The sample project lives in [`demo/docs/`](demo/docs/README.md) and is entirely fictional (its documents
-are written in Spanish).
+The sample project is entirely fictional and bilingual: [`demo/docs-en/`](demo/docs-en/README.md) in English and
+[`demo/docs/`](demo/docs/README.md) in Spanish. The app loads the one that matches the interface language.
 
 ### Translations
 

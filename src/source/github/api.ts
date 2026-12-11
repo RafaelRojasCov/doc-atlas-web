@@ -22,6 +22,27 @@ export class GhHttpError extends Error {
   }
 }
 
+/** A file to add or replace on a new branch, and the pull request that proposes it. */
+export interface FileProposal {
+  fullName: string
+  baseBranch: string
+  /** path in the repo, e.g. `docs/diagrams/modules.drawio` */
+  path: string
+  content: string
+  /** wanted branch name; a short suffix is added if it already exists */
+  branch: string
+  title: string
+  body: string
+}
+
+/** Thrown when the token cannot write: the App has read-only permissions or the repo was not granted. */
+export class WriteDeniedError extends Error {
+  constructor() {
+    super(tr('githubsource.writeDenied'))
+    this.name = 'WriteDeniedError'
+  }
+}
+
 export interface GhApi {
   getUser(token?: string): Promise<{ login: string; avatarUrl: string }>
   listRepos(): Promise<GhRepo[]>
@@ -31,6 +52,8 @@ export interface GhApi {
   headTree(fullName: string, branch: string): Promise<{ commitSha: string; treeSha: string }>
   tree(fullName: string, treeSha: string): Promise<{ entries: TreeEntry[]; truncated: boolean }>
   blob(fullName: string, sha: string): Promise<string>
+  /** Push `content` to a new branch from `baseBranch` and open a pull request. Returns the PR. */
+  proposeFile(p: FileProposal): Promise<{ url: string; number: number; branch: string }>
 }
 
 interface RawRepo {
@@ -47,26 +70,32 @@ export function createApi(deps: { auth?: AuthDeps; fetch?: typeof fetch } = {}):
   const auth = deps.auth ?? authDeps
   const doFetch = deps.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a))
 
-  const send = (path: string, token: string, accept?: string) =>
+  const send = (path: string, token: string, accept?: string, write?: { method: string; body: unknown }) =>
     doFetch(GITHUB_API + path, {
+      method: write?.method,
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: accept ?? 'application/vnd.github+json',
         'X-GitHub-Api-Version': '2022-11-28',
+        ...(write ? { 'Content-Type': 'application/json' } : {}),
       },
+      body: write ? JSON.stringify(write.body) : undefined,
     })
 
-  async function request(path: string, opts: { token?: string; accept?: string } = {}): Promise<Response> {
+  async function request(
+    path: string,
+    opts: { token?: string; accept?: string; write?: { method: string; body: unknown } } = {},
+  ): Promise<Response> {
     if (opts.token !== undefined) {
-      const res = await send(path, opts.token, opts.accept)
+      const res = await send(path, opts.token, opts.accept, opts.write)
       if (!res.ok) throw new GhHttpError(res.status)
       return res
     }
     let token = await getAccessToken(auth)
-    let res = await send(path, token, opts.accept)
+    let res = await send(path, token, opts.accept, opts.write)
     if (res.status === 401) {
       token = await getAccessToken(auth, token)
-      res = await send(path, token, opts.accept)
+      res = await send(path, token, opts.accept, opts.write)
     }
     if (!res.ok) throw new GhHttpError(res.status)
     return res
@@ -149,7 +178,58 @@ export function createApi(deps: { auth?: AuthDeps; fetch?: typeof fetch } = {}):
       })
       return res.text()
     },
+
+    async proposeFile(p) {
+      const repoUrl = `/repos/${repoPath(p.fullName)}`
+      const post = (path: string, method: string, body: unknown) => request(repoUrl + path, { write: { method, body } })
+      const head = await json<{ commit: { sha: string } }>(`${repoUrl}/branches/${encodeURIComponent(p.baseBranch)}`)
+      const commitSha = head.commit.sha
+
+      // the file may already exist on the base branch: replacing it needs its blob sha
+      let existing: string | undefined
+      try {
+        existing = (await json<{ sha: string }>(`${repoUrl}/contents/${encodeURI(p.path)}?ref=${encodeURIComponent(p.baseBranch)}`)).sha
+      } catch (e) {
+        if (!(e instanceof GhHttpError && e.status === 404)) throw e
+      }
+
+      let branch = p.branch
+      try {
+        for (let attempt = 0; ; attempt++) {
+          try {
+            await post('/git/refs', 'POST', { ref: `refs/heads/${branch}`, sha: commitSha })
+            break
+          } catch (e) {
+            // 422: that branch name is taken, try another once or twice
+            if (e instanceof GhHttpError && e.status === 422 && attempt < 2) branch = `${p.branch}-${Math.random().toString(36).slice(2, 6)}`
+            else throw e
+          }
+        }
+        await post(`/contents/${encodeURI(p.path)}`, 'PUT', {
+          message: p.title,
+          content: toBase64(p.content),
+          branch,
+          ...(existing ? { sha: existing } : {}),
+        })
+        const pr = (await (await post('/pulls', 'POST', { title: p.title, body: p.body, head: branch, base: p.baseBranch })).json()) as {
+          html_url: string
+          number: number
+        }
+        return { url: pr.html_url, number: pr.number, branch }
+      } catch (e) {
+        // 403/404 on a write: the App only has read access (or this repo was not granted)
+        if (e instanceof GhHttpError && (e.status === 403 || e.status === 404)) throw new WriteDeniedError()
+        throw e
+      }
+    },
   }
+}
+
+function toBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text)
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(bin)
 }
 
 export const github = createApi()

@@ -1,5 +1,5 @@
 import type { DocFile } from '../core/types.ts'
-import { tr } from '../i18n/index.ts'
+import { getLang, tr } from '../i18n/index.ts'
 import { idbDelete, idbGet, idbGetAll, idbPut } from './db.ts'
 import { githubEnabled } from './github/config.ts'
 import { forgetRepo, getStoredRepos } from './github/repos.ts'
@@ -9,7 +9,8 @@ export type { LoadResult }
 
 /**
  * Where a project's Markdown comes from. Everything runs in the browser: nothing is uploaded anywhere.
- * - demo:   the fictional sample bundled with the app (demo/docs)
+ * - demo:   the fictional sample bundled with the app (demo/docs in Spanish, demo/docs-en in English;
+ *           it follows the UI language)
  * - handle: a folder opened with the File System Access API; remembered in IndexedDB and re-read on «Recargar»
  * - files:  a folder picked with <input webkitdirectory> (browsers without that API); lives until the tab closes
  * - github: a repo's docs/ read through the GitHub API, cached per blob sha for offline use
@@ -26,7 +27,13 @@ export interface ProjectRef {
 export const DEMO = 'demo'
 export const canPickDirectory = typeof window !== 'undefined' && 'showDirectoryPicker' in window
 
-const demoFiles = import.meta.glob('../../demo/docs/**/*.md', { query: '?raw', import: 'default' })
+const demoFiles = {
+  es: import.meta.glob('../../demo/docs/**/*.md', { query: '?raw', import: 'default' }),
+  en: import.meta.glob('../../demo/docs-en/**/*.md', { query: '?raw', import: 'default' }),
+}
+
+/** Docs folder of the bundled sample in the current UI language (shown in «Copiar referencia»). */
+export const demoRoot = () => (getLang() === 'en' ? 'demo/docs-en' : 'demo/docs')
 const memory = new Map<string, { files: DocFile[]; root: string }>()
 
 // ---------- IndexedDB: remembered folder handles ----------
@@ -54,7 +61,7 @@ export async function listProjects(): Promise<ProjectRef[]> {
       kind: 'github' as const,
       root: r.fullName.split('/').slice(1).join('/') + '/docs',
     })),
-    { name: DEMO, path: tr('source.demo'), kind: 'demo' as const, root: 'demo/docs' },
+    { name: DEMO, path: tr('source.demo'), kind: 'demo' as const, root: demoRoot() },
   ]
 }
 
@@ -74,7 +81,7 @@ export async function loadDocs(p: ProjectRef): Promise<LoadResult> {
 async function loadLocalDocs(p: ProjectRef): Promise<DocFile[]> {
   if (p.kind === 'demo') {
     const out: DocFile[] = []
-    for (const [path, load] of Object.entries(demoFiles)) out.push({ path: path.replace(/^.*\/demo\/docs\//, ''), text: (await load()) as string })
+    for (const [path, load] of Object.entries(demoFiles[getLang()])) out.push({ path: path.replace(/^.*\/demo\/docs(?:-en)?\//, ''), text: (await load()) as string })
     return out
   }
   if (p.kind === 'files') return memory.get(p.name)?.files ?? []

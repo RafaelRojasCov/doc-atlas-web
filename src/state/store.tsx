@@ -2,7 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { buildModel } from '../core/indexer.ts'
 import { buildTour, tourSequence, type TourStep } from '../core/queries.ts'
 import type { ProjectModel } from '../core/types.ts'
-import { hasAccess, listProjects, loadDocs, type ProjectRef } from '../source/index.ts'
+import { tr } from '../i18n/index.ts'
+import { useLang } from '../i18n/react.tsx'
+import { demoRoot, hasAccess, listProjects, loadDocs, type ProjectRef } from '../source/index.ts'
 
 export type View = 'home' | 'doc' | 'id' | 'arch' | 'components' | 'catalog' | 'canvas' | 'tour'
 
@@ -73,6 +75,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const refreshProjects = useCallback(async () => setProjects(await listProjects()), [])
   useEffect(() => void refreshProjects(), [refreshProjects])
 
+  // The bundled sample is written in both languages and follows the UI language: on a switch, refresh
+  // ONLY its entry (new root and label) so the load effect below reloads it and no other project kind.
+  const [lang] = useLang()
+  useEffect(() => {
+    setProjects((prev) =>
+      prev.some((p) => p.kind === 'demo')
+        ? prev.map((p) => (p.kind === 'demo' ? { ...p, path: tr('source.demo'), root: demoRoot() } : p))
+        : prev,
+    )
+  }, [lang])
+
   useEffect(() => {
     const on = () => setRoute(parseHash(location.hash))
     window.addEventListener('hashchange', on)
@@ -89,8 +102,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [route.project, projects])
 
+  const ref = projects.find((p) => p.name === route.project)
   useEffect(() => {
-    const ref = projects.find((p) => p.name === route.project)
     if (!ref) return
     let cancelled = false
     setLoading(true)
@@ -110,7 +123,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [route.project, projects, nonce])
+    // `ref` changes identity when the list is refreshed or, for the sample, when the language changes
+  }, [ref, nonce])
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')

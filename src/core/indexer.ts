@@ -168,7 +168,7 @@ function parseDoc(f: DocFile): ParsedDoc {
     const t = l.replace(/^>\s*/, '')
     const plain = stripMd(t)
     // documents may be in Spanish or English
-    if (/^(fuente de verdad|source of truth)/i.test(plain)) header.sourceOf = plain.replace(/^(?:fuente de verdad(?: de)?|source of truth(?: of)?):?\s*/i, '')
+    if (/^(fuente de verdad|source of truth)/i.test(plain)) header.sourceOf = plain.replace(/^(?:fuente de verdad(?: de)?|source of truth(?: of| for)?):?\s*/i, '')
     else if (/^(estado|status)\b/i.test(plain)) header.status = plain.replace(/^(estado|status):?\s*/i, '')
     else if (/^(referencias|references)/i.test(plain)) header.refs = plain.replace(/^(?:referencias|references):?\s*/i, '')
     else if (/^(última revisión|last review)/i.test(plain) && !header.status) header.status = plain
@@ -323,7 +323,7 @@ export function buildModel(name: string, files: DocFile[]): ProjectModel {
         line: h.line,
         section: h.text,
         title: m[2],
-        columns: { Sección: h.text },
+        columns: { [tr('indexer.section')]: h.text },
         status: 'approved',
         // read lazily: the model is built once but must follow the current language
         get statusText() {
@@ -481,7 +481,7 @@ export function scanIds(line: string, re: RegExp): string[] {
     const prefix = pm[1]
     const width = pm[2].length
     const rest = line.slice(m.index + raw.length)
-    const lm = rest.match(new RegExp(`^(?:\\s*(?:,|y|e)\\s*\\d{${width}}(?:\\s?[…–]\\s?\\d{${width}})?(?![\\d-]))+`))
+    const lm = rest.match(new RegExp(`^(?:\\s*(?:,|y|e|and)\\s*\\d{${width}}(?:\\s?[…–]\\s?\\d{${width}})?(?![\\d-]))+`))
     if (lm) {
       for (const part of lm[0].matchAll(new RegExp(`(\\d{${width}})(?:\\s?[…–]\\s?(\\d{${width}}))?`, 'g'))) {
         if (part[2]) out.push(...expandMatch(`${prefix}${part[1]}…${part[2]}`))
