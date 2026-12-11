@@ -3,6 +3,8 @@ import { Check, ClipboardCopy, Code2, FileText, Hash, Heading, MapPin, TextSelec
 import { useEffect, useState, type ReactNode } from 'react'
 import { graphKind } from '../core/mermaidGraph.ts'
 import type { Doc, ProjectModel } from '../core/types.ts'
+import { tr } from '../i18n/index.ts'
+import { useT } from '../i18n/react.tsx'
 import { docsRootOf } from '../source/index.ts'
 import { useStore } from '../state/store.tsx'
 
@@ -29,22 +31,8 @@ interface Target {
   text: string
 }
 
-const KIND: Record<string, string> = {
-  h1: 'título H1',
-  h2: 'título H2',
-  h3: 'título H3',
-  h4: 'título H4',
-  h5: 'título H5',
-  h6: 'título H6',
-  p: 'párrafo',
-  li: 'elemento de lista',
-  tr: 'fila de tabla',
-  table: 'tabla',
-  blockquote: 'cita',
-  pre: 'bloque de código',
-  dt: 'término',
-  dd: 'definición',
-}
+const KIND_TAGS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', 'tr', 'table', 'blockquote', 'pre', 'dt', 'dd'])
+const kindOf = (tag: string) => (KIND_TAGS.has(tag) ? tr(`refmenu.kind.${tag}`) : undefined)
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim()
 const clip = (s: string, n = 400) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
@@ -63,46 +51,39 @@ function sectionPath(doc: Doc, line: number): string | undefined {
 
 export function formatRef(t: Target): string {
   const loc = t.start ? `:${t.start}${t.end && t.end !== t.start ? `-${t.end}` : ''}` : ''
-  const lines = [`Archivo: ${t.absPath}${loc}`]
-  if (t.section) lines.push(`Sección: ${t.section}`)
-  const extra = [t.id, t.nodeLabel && `nodo «${t.nodeLabel}»`].filter(Boolean).join(', ')
-  lines.push(`Elemento: ${t.kind}${extra ? ` (${extra})` : ''}`)
+  const lines = [tr('refmenu.ref.file', { path: `${t.absPath}${loc}` })]
+  if (t.section) lines.push(tr('refmenu.ref.section', { section: t.section }))
+  const extra = [t.id, t.nodeLabel && tr('refmenu.ref.node', { label: t.nodeLabel })].filter(Boolean).join(', ')
+  lines.push(extra ? tr('refmenu.ref.elementExtra', { kind: t.kind, extra }) : tr('refmenu.ref.element', { kind: t.kind }))
   const text = t.selection ?? t.text
-  if (text) lines.push(`${t.selection ? 'Selección' : 'Texto'}: «${clip(text)}»`)
+  if (text) lines.push(tr(t.selection ? 'refmenu.ref.selection' : 'refmenu.ref.text', { text: clip(text) }))
   return lines.join('\n')
 }
 
-const VIEW_LABEL: Record<string, string> = {
-  home: 'Inicio',
-  doc: 'Lector',
-  id: 'Traza',
-  arch: 'Arquitectura',
-  components: 'Componentes',
-  catalog: 'Catálogo de IDs',
-  canvas: 'Lienzo',
-}
+const VIEWS = new Set(['home', 'doc', 'id', 'arch', 'components', 'catalog', 'canvas'])
+const viewLabel = (view: string) => (VIEWS.has(view) ? tr(`refmenu.view.${view}`) : view)
 
 /** Reference for a click outside any marked element: ID chip → its row; else the view's document. */
 function fallback(model: ProjectModel, el: Element, view: string, arg: string): { doc?: Doc; line?: number; label: string; id?: string } {
   const entityRef = (id: string | null | undefined) => {
     const e = id ? model.entities.get(id) : undefined
     const doc = e?.definedIn ? model.docs.get(e.definedIn) : undefined
-    return doc ? { doc, line: e!.line, label: 'definición del ID', id: id! } : null
+    return doc ? { doc, line: e!.line, label: tr('refmenu.fb.idDefinition'), id: id! } : null
   }
   const chip = entityRef(el.closest('[data-hover-id]')?.getAttribute('data-hover-id'))
   if (chip) return chip
-  if (view === 'doc' && model.docs.get(arg)) return { doc: model.docs.get(arg), label: 'documento' }
-  if (view === 'id') return entityRef(arg) ?? { label: 'vista «Traza»' }
-  if (view === 'components' && arg && model.docs.get(`domain/${arg}.md`)) return { doc: model.docs.get(`domain/${arg}.md`), label: 'componente' }
+  if (view === 'doc' && model.docs.get(arg)) return { doc: model.docs.get(arg), label: tr('refmenu.fb.document') }
+  if (view === 'id') return entityRef(arg) ?? { label: tr('refmenu.fb.traceView') }
+  if (view === 'components' && arg && model.docs.get(`domain/${arg}.md`)) return { doc: model.docs.get(`domain/${arg}.md`), label: tr('refmenu.fb.component') }
   if (view === 'canvas') {
-    if (arg.startsWith('trace:')) return entityRef(arg.slice(6)) ?? { label: 'vista «Lienzo»' }
+    if (arg.startsWith('trace:')) return entityRef(arg.slice(6)) ?? { label: tr('refmenu.fb.canvasView') }
     const m = /^diagram:(.+):(\d+)$/.exec(arg)
     const path = m ? m[1] : 'domain/README.md'
     const doc = model.docs.get(path)
     const d = m ? doc?.diagrams[Number(m[2])] : doc?.diagrams.find((x) => graphKind(x.code) === 'flowchart')
-    if (doc && d) return { doc, line: d.line, label: 'diagrama Mermaid' }
+    if (doc && d) return { doc, line: d.line, label: tr('refmenu.kind.diagram') }
   }
-  return { label: `vista «${VIEW_LABEL[view] ?? view}»` }
+  return { label: tr('refmenu.fb.view', { view: viewLabel(view) }) }
 }
 
 async function copy(text: string) {
@@ -118,6 +99,7 @@ async function copy(text: string) {
 }
 
 export function RefMenu() {
+  const t = useT()
   const { model, projects, route } = useStore()
   const [root, setRoot] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; t: Target } | null>(null)
@@ -205,7 +187,7 @@ export function RefMenu() {
           absPath: absOf(doc.path),
           start,
           end,
-          kind: isDiagram ? 'diagrama Mermaid' : ((inScope ?? scope).getAttribute('data-ref-label') ?? KIND[tag] ?? 'elemento'),
+          kind: isDiagram ? tr('refmenu.kind.diagram') : ((inScope ?? scope).getAttribute('data-ref-label') ?? kindOf(tag) ?? tr('refmenu.kind.element')),
           heading,
           section: start ? sectionPath(doc, start) : undefined,
           id,
@@ -237,15 +219,15 @@ export function RefMenu() {
     setTimeout(() => setToast(null), 1800)
   }
 
-  const t = menu?.t
-  const loc = t?.start ? `${t.absPath}:${t.start}${t.end && t.end !== t.start ? `-${t.end}` : ''}` : t?.absPath
+  const tg = menu?.t
+  const loc = tg?.start ? `${tg.absPath}:${tg.start}${tg.end && tg.end !== tg.start ? `-${tg.end}` : ''}` : tg?.absPath
   // keep the menu on screen
   const pos = menu && { left: Math.min(menu.x, window.innerWidth - 300), top: Math.min(menu.y, window.innerHeight - 330) }
 
   return (
     <>
       <AnimatePresence>
-        {menu && t && (
+        {menu && tg && (
           <>
             <div className="fixed inset-0 z-[60]" onMouseDown={() => setMenu(null)} onContextMenu={(e) => (e.preventDefault(), setMenu(null))} />
             <motion.div
@@ -257,47 +239,47 @@ export function RefMenu() {
               className="fixed z-[61] w-[290px] overflow-hidden rounded-xl border border-zinc-200 bg-white p-1 text-sm shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
             >
               <div className="truncate px-2.5 pb-1 pt-1.5 font-mono text-[0.65rem] text-zinc-500" title={loc}>
-                {t.doc?.path ?? 'docs/'}
-                {t.start ? `:${t.start}${t.end && t.end !== t.start ? `-${t.end}` : ''}` : ''} · {t.kind}
+                {tg.doc?.path ?? 'docs/'}
+                {tg.start ? `:${tg.start}${tg.end && tg.end !== tg.start ? `-${tg.end}` : ''}` : ''} · {tg.kind}
               </div>
-              <Item icon={<ClipboardCopy size={14} />} primary onClick={() => run('Referencia copiada', formatRef(t))}>
-                Copiar referencia
+              <Item icon={<ClipboardCopy size={14} />} primary onClick={() => run(t('refmenu.toast.ref'), formatRef(tg))}>
+                {t('refmenu.copyRef')}
               </Item>
-              <Item icon={<MapPin size={14} />} onClick={() => run('Ruta y línea copiadas', loc!)}>
-                Copiar ruta y línea
+              <Item icon={<MapPin size={14} />} onClick={() => run(t('refmenu.toast.pathLine'), loc!)}>
+                {t('refmenu.copyPathLine')}
               </Item>
-              <Item icon={<FileText size={14} />} onClick={() => run('Ruta copiada', t.absPath)}>
-                Copiar ruta del archivo
+              <Item icon={<FileText size={14} />} onClick={() => run(t('refmenu.toast.path'), tg.absPath)}>
+                {t('refmenu.copyPath')}
               </Item>
               <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
-              {t.selection && (
-                <Item icon={<TextSelect size={14} />} onClick={() => run('Selección copiada', t.selection!)}>
-                  Copiar texto seleccionado
+              {tg.selection && (
+                <Item icon={<TextSelect size={14} />} onClick={() => run(t('refmenu.toast.selection'), tg.selection!)}>
+                  {t('refmenu.copySelection')}
                 </Item>
               )}
-              {t.heading && (
-                <Item icon={<Heading size={14} />} onClick={() => run('Título copiado', t.heading!)}>
-                  Copiar título
+              {tg.heading && (
+                <Item icon={<Heading size={14} />} onClick={() => run(t('refmenu.toast.heading'), tg.heading!)}>
+                  {t('refmenu.copyHeading')}
                 </Item>
               )}
-              {t.id && (
-                <Item icon={<Hash size={14} />} onClick={() => run('ID copiado', t.id!)}>
-                  Copiar ID <span className="font-mono text-xs text-zinc-500">{t.id}</span>
+              {tg.id && (
+                <Item icon={<Hash size={14} />} onClick={() => run(t('refmenu.toast.id'), tg.id!)}>
+                  {t('refmenu.copyId')} <span className="font-mono text-xs text-zinc-500">{tg.id}</span>
                 </Item>
               )}
-              {t.nodeLabel && (
-                <Item icon={<Type size={14} />} onClick={() => run('Nodo copiado', t.nodeLabel!)}>
-                  Copiar texto del nodo
+              {tg.nodeLabel && (
+                <Item icon={<Type size={14} />} onClick={() => run(t('refmenu.toast.node'), tg.nodeLabel!)}>
+                  {t('refmenu.copyNode')}
                 </Item>
               )}
-              {t.diagramCode && (
-                <Item icon={<Code2 size={14} />} onClick={() => run('Código del diagrama copiado', `\`\`\`mermaid\n${t.diagramCode}\n\`\`\``)}>
-                  Copiar código del diagrama
+              {tg.diagramCode && (
+                <Item icon={<Code2 size={14} />} onClick={() => run(t('refmenu.toast.diagram'), `\`\`\`mermaid\n${tg.diagramCode}\n\`\`\``)}>
+                  {t('refmenu.copyDiagram')}
                 </Item>
               )}
-              {!t.heading && !t.diagramCode && !t.nodeLabel && t.text && (
-                <Item icon={<Type size={14} />} onClick={() => run('Texto copiado', t.text)}>
-                  Copiar texto del elemento
+              {!tg.heading && !tg.diagramCode && !tg.nodeLabel && tg.text && (
+                <Item icon={<Type size={14} />} onClick={() => run(t('refmenu.toast.text'), tg.text)}>
+                  {t('refmenu.copyText')}
                 </Item>
               )}
             </motion.div>

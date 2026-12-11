@@ -25,6 +25,8 @@ import { fileStem, toDrawio } from '../core/drawio.ts'
 import type { GNode, Graph, GraphDir, Positions } from '../core/graph.ts'
 import { canvasSources, graphFor } from '../core/graphs.ts'
 import { autoLayout, groupBoxes, nodeSize } from '../core/layout.ts'
+import { locale } from '../i18n/index.ts'
+import { useT } from '../i18n/react.tsx'
 import { readWorkspace, saveAs, writeWorkspace } from '../source/workspace.ts'
 import { useStore } from '../state/store.tsx'
 
@@ -45,6 +47,7 @@ export function CanvasView() {
 }
 
 function CanvasInner() {
+  const t = useT()
   const { model, route, go, projects, theme } = useStore()
   const project = projects.find((p) => p.name === route.project)
   const key = route.arg || 'modules'
@@ -124,9 +127,9 @@ function CanvasInner() {
     saveTimer.current = window.setTimeout(async () => {
       try {
         await writeWorkspace(project, `layout-${stem}.json`, JSON.stringify({ dir: d, positions: pos } satisfies SavedLayout, null, 1))
-        setSavedAt(new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }))
+        setSavedAt(new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }))
       } catch (e) {
-        setMsg(`No se pudo guardar la disposición: ${e}`)
+        setMsg(t('canvas.saveFailed', { error: String(e) }))
       }
     }, 400)
   }
@@ -178,12 +181,12 @@ function CanvasInner() {
 
   if (!model) return null
   const open = (n: GNode) => (n.entityId ? go('id', n.entityId) : n.docPath ? go('doc', n.docPath) : undefined)
-  const where = 'el almacenamiento del navegador'
+  const where = t('canvas.where')
 
   const exportFile = async () => {
     if (!graph) return
     const out = await saveAs(`${stem}.drawio`, toDrawio(graph, positions()))
-    if (out) setMsg(`Exportado: ${out}`)
+    if (out) setMsg(t('canvas.exported', { out }))
   }
 
   return (
@@ -191,9 +194,9 @@ function CanvasInner() {
       <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200 bg-white/80 px-5 py-3 dark:border-zinc-800 dark:bg-zinc-900/60">
         <Workflow size={18} className="text-violet-500" />
         <div className="min-w-0">
-          <div className="truncate text-sm font-semibold">{graph?.title ?? 'Lienzo'}</div>
+          <div className="truncate text-sm font-semibold">{graph?.title ?? t('canvas.fallbackTitle')}</div>
           <div className="truncate text-[0.7rem] text-zinc-500">
-            {graph?.source} · {graph?.nodes.length ?? 0} nodos · {graph?.edges.length ?? 0} relaciones
+            {t('canvas.counts', { source: graph?.source ?? '', nodes: graph?.nodes.length ?? 0, edges: graph?.edges.length ?? 0 })}
           </div>
         </div>
         <select
@@ -216,44 +219,42 @@ function CanvasInner() {
           <select value={depth} onChange={(e) => go('canvas', key, { depth: e.target.value })} className="rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-900">
             {[1, 2, 3].map((d) => (
               <option key={d} value={d}>
-                Profundidad {d}
+                {t('canvas.depthN', { d })}
               </option>
             ))}
           </select>
         )}
         <div className="ml-auto flex items-center gap-1.5">
-          <ToolButton onClick={() => relayout(dir === 'LR' ? 'TB' : 'LR')} title="Cambiar orientación y reordenar">
-            {dir === 'LR' ? <ArrowLeftRight size={14} /> : <ArrowDownUp size={14} />} {dir === 'LR' ? 'Horizontal' : 'Vertical'}
+          <ToolButton onClick={() => relayout(dir === 'LR' ? 'TB' : 'LR')} title={t('canvas.orientTitle')}>
+            {dir === 'LR' ? <ArrowLeftRight size={14} /> : <ArrowDownUp size={14} />} {dir === 'LR' ? t('canvas.horizontal') : t('canvas.vertical')}
           </ToolButton>
-          <ToolButton onClick={() => relayout(dir)} title="Volver a la disposición automática">
-            <LayoutGrid size={14} /> Reordenar
+          <ToolButton onClick={() => relayout(dir)} title={t('canvas.relayoutTitle')}>
+            <LayoutGrid size={14} /> {t('canvas.relayout')}
           </ToolButton>
-          <ToolButton onClick={exportFile} title="Descarga un archivo .drawio con la disposición actual">
-            <Download size={14} /> Exportar .drawio
+          <ToolButton onClick={exportFile} title={t('canvas.exportTitle')}>
+            <Download size={14} /> {t('canvas.export')}
           </ToolButton>
-          <ToolButton primary onClick={() => graph && setDrawio(edited ?? toDrawio(graph, positions()))} title={edited ? 'Abre tu versión editada en draw.io' : 'Abre la disposición actual en draw.io'}>
-            <PenTool size={14} /> {edited ? 'Abrir edición en draw.io' : 'Abrir en draw.io'}
+          <ToolButton primary onClick={() => graph && setDrawio(edited ?? toDrawio(graph, positions()))} title={edited ? t('canvas.openEditedTitle') : t('canvas.openCurrentTitle')}>
+            <PenTool size={14} /> {edited ? t('canvas.openEdited') : t('canvas.open')}
           </ToolButton>
         </div>
       </div>
       <div className="flex items-center gap-3 border-b border-zinc-200 bg-zinc-50 px-5 py-1.5 text-[0.7rem] text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950">
-        <span>Arrastra los nodos para organizarlos · doble clic abre la traza o el documento.</span>
-        <span>
-          Disposición {savedAt ? `guardada${savedAt === 'guardada' ? '' : ` a las ${savedAt}`}` : 'automática'} en {where}
-        </span>
+        <span>{t('canvas.hint')}</span>
+        <span>{savedAt ? (savedAt === 'guardada' ? t('canvas.layoutSaved', { where }) : t('canvas.layoutSavedAt', { time: savedAt, where })) : t('canvas.layoutAuto', { where })}</span>
         {edited && (
           <button
             className="text-violet-500 hover:underline"
             onClick={() => setConfirmDiscard(true)}
           >
-            Descartar edición de draw.io
+            {t('canvas.discardEdit')}
           </button>
         )}
         <ConfirmDialog
           open={confirmDiscard}
           tone="danger"
-          title="¿Descartar la edición de draw.io?"
-          confirmLabel="Descartar y regenerar"
+          title={t('canvas.discardTitle')}
+          confirmLabel={t('canvas.discardConfirm')}
           onCancel={() => setConfirmDiscard(false)}
           onConfirm={async () => {
             setConfirmDiscard(false)
@@ -262,7 +263,7 @@ function CanvasInner() {
             setEdited(null)
           }}
         >
-          <p>Se perderán los cambios hechos en draw.io y el diagrama se volverá a generar desde los documentos.</p>
+          <p>{t('canvas.discardBody')}</p>
         </ConfirmDialog>
         {msg && <span className="ml-auto truncate text-emerald-600 dark:text-emerald-400">{msg}</span>}
       </div>
@@ -290,7 +291,7 @@ function CanvasInner() {
             <MiniMap pannable zoomable nodeColor={(n) => ((n.data as AtlasData).node?.color ?? '#a1a1aa')} maskColor={theme === 'dark' ? 'rgb(9 9 11 / 0.7)' : 'rgb(244 244 245 / 0.7)'} />
           </ReactFlow>
         ) : (
-          <div className="p-10 text-sm text-zinc-500">No hay un grafo para «{key}».</div>
+          <div className="p-10 text-sm text-zinc-500">{t('canvas.noGraph', { key })}</div>
         )}
       </div>
       {drawio && graph && project && (
@@ -298,7 +299,7 @@ function CanvasInner() {
           xml={drawio}
           title={graph.title}
           dark={theme === 'dark'}
-          savedTo={`${where}${stem}.drawio`.replace('navegador/', 'navegador · ')}
+          savedTo={t('canvas.savedTo', { where, file: `${stem}.drawio` })}
           onSave={async (xml) => {
             await writeWorkspace(project, `${stem}.drawio`, xml)
             setEdited(xml)
@@ -342,6 +343,7 @@ function ToolButton({ children, onClick, title, primary }: { children: React.Rea
 // ---------------------------------------------------------------- node renderers
 
 function AtlasNode({ data, selected }: NodeProps<Node<AtlasData>>) {
+  const t = useT()
   const { node: n, dir, status, refDoc, refLine } = data
   const color = n.color ?? '#8b5cf6'
   const [tp, sp] = dir === 'LR' ? [Position.Left, Position.Right] : [Position.Top, Position.Bottom]
@@ -351,11 +353,11 @@ function AtlasNode({ data, selected }: NodeProps<Node<AtlasData>>) {
     <div
       className={`${rounded} border bg-white px-3 py-2 text-left shadow-sm transition dark:bg-zinc-900 ${n.shape === 'external' ? 'border-dashed' : ''} ${selected ? 'ring-2 ring-violet-500/60' : ''}`}
       style={{ borderColor: color, borderLeftWidth: n.shape === 'entity' ? 1 : 4, minHeight: nodeSize(n).h }}
-      title={linked ? 'Doble clic para abrir' : undefined}
+      title={linked ? t('canvas.dblClick') : undefined}
       data-ref-doc={refDoc}
       data-line={refDoc ? refLine : undefined}
       data-line-end={refDoc ? refLine : undefined}
-      data-ref-label={refDoc ? 'definición del ID' : undefined}
+      data-ref-label={refDoc ? t('canvas.idDefRef') : undefined}
     >
       <Handle type="target" position={tp} className="!size-1.5 !border-0 !bg-zinc-400" />
       <div className="flex items-start gap-1.5">

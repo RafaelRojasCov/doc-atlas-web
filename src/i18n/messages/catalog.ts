@@ -1,0 +1,28 @@
+export default {
+  es: {
+    'catalog.title': 'Catálogo de IDs',
+    'catalog.intro': 'Todas las entidades definidas en sus fuentes de verdad. Haz clic en una fila para ver su cadena.',
+    'catalog.filter': 'Filtrar {label}…',
+    'catalog.allStatuses': 'Todos',
+    'catalog.facetAll': '{k}: todos',
+    'catalog.rows': '{n} filas',
+    'catalog.colDescription': 'Descripción',
+    'catalog.colStatus': 'Estado',
+    'catalog.colLinks': 'Vínculos',
+    'catalog.showMore': 'Mostrar más ({n})',
+    'catalog.idDefRef': 'definición del ID',
+  },
+  en: {
+    'catalog.title': 'ID catalog',
+    'catalog.intro': 'Every entity defined in its source of truth. Click a row to see its chain.',
+    'catalog.filter': 'Filter {label}…',
+    'catalog.allStatuses': 'All',
+    'catalog.facetAll': '{k}: all',
+    'catalog.rows': '{n} rows',
+    'catalog.colDescription': 'Description',
+    'catalog.colStatus': 'Status',
+    'catalog.colLinks': 'Links',
+    'catalog.showMore': 'Show more ({n})',
+    'catalog.idDefRef': 'ID definition',
+  },
+}

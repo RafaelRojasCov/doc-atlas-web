@@ -3,6 +3,7 @@ import { BookOpen, FileText, Ghost } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { expandMatch, familyOf, STATUS_META } from '../core/ids.ts'
 import type { EntityStatus } from '../core/types.ts'
+import { useT } from '../i18n/react.tsx'
 import { useStore } from '../state/store.tsx'
 
 export function useFamilyColor() {
@@ -58,6 +59,7 @@ export function TermChip({ term, children }: { term: string; children: ReactNode
 
 /** Single floating hover card for every `[data-hover-id]` / `[data-hover-term]`, including Mermaid SVG nodes. */
 export function HoverLayer() {
+  const tt = useT()
   const { model } = useStore()
   const [state, setState] = useState<{ kind: 'id' | 'term'; key: string; rect: DOMRect } | null>(null)
   const timer = useRef<number | undefined>(undefined)
@@ -125,7 +127,7 @@ export function HoverLayer() {
             </>
           ) : (
             <p className="mt-1.5 flex items-center gap-1 text-xs text-zinc-500">
-              <Ghost size={12} /> Mencionado pero sin definición en su fuente de verdad.
+              <Ghost size={12} /> {tt('chips.undefinedId')}
             </p>
           )}
         </>

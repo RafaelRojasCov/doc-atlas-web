@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts'
 import { GITHUB_CLIENT_ID } from './config'
 import { codeChallenge, randomString } from './pkce'
 
@@ -76,7 +77,7 @@ export function takeOAuthReturn(
   if (params.get('state') !== saved.state) {
     return {
       kind: 'error',
-      message: 'La respuesta de GitHub no coincide con el inicio de sesión. Vuelve a intentarlo.',
+      message: tr('githubsource.oauthMismatch'),
     }
   }
   if (error !== null) return { kind: 'error', message: params.get('error_description') || error }

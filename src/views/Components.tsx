@@ -7,6 +7,7 @@ import { MermaidBlock } from '../components/Mermaid.tsx'
 import { CHAIN } from '../core/ids.ts'
 import { componentInfo, components, FOLDER_LABEL } from '../core/queries.ts'
 import type { Doc } from '../core/types.ts'
+import { useT, useTn } from '../i18n/react.tsx'
 import { useStore } from '../state/store.tsx'
 
 export function ComponentsView() {
@@ -18,20 +19,22 @@ export function ComponentsView() {
 }
 
 function ComponentGrid({ list }: { list: Doc[] }) {
+  const t = useT()
+  const tn = useTn()
   const { model, go } = useStore()
   const indexDoc = model?.docs.get('domain/README.md')
   if (!model) return null
   return (
     <div className="mx-auto max-w-6xl px-10 py-10">
       <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-        <Blocks className="text-violet-500" /> Componentes
+        <Blocks className="text-violet-500" /> {t('components.title')}
       </h1>
       <p className="mt-1 max-w-3xl text-sm text-zinc-500">
-        Cada módulo del dominio con su responsabilidad. Abre uno para ver sus reglas, requisitos, ADR, criterios de aceptación y los documentos de API, datos y pruebas que lo tocan.
+        {t('components.intro')}
       </p>
       {indexDoc?.diagrams[0] && (
         <div className="mt-4">
-          <MermaidBlock code={indexDoc.diagrams[0].code} title={`Mapa de módulos · ${indexDoc.path}`} height={460} />
+          <MermaidBlock code={indexDoc.diagrams[0].code} title={t('components.moduleMap', { path: indexDoc.path })} height={460} />
         </div>
       )}
       <div className="mt-6 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -45,7 +48,7 @@ function ComponentGrid({ list }: { list: Doc[] }) {
             <motion.button
               key={d.path}
               data-ref-doc={d.path}
-              data-ref-label="componente"
+              data-ref-label={t('components.componentRef')}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: Math.min(i * 0.02, 0.4) }}
@@ -67,7 +70,7 @@ function ComponentGrid({ list }: { list: Doc[] }) {
                       {f} {fams.get(f)}
                     </span>
                   ))}
-                {d.diagrams.length > 0 && <span className="rounded bg-zinc-500/10 px-1.5 py-0.5 text-[0.62rem] text-zinc-500">{d.diagrams.length} diagramas</span>}
+                {d.diagrams.length > 0 && <span className="rounded bg-zinc-500/10 px-1.5 py-0.5 text-[0.62rem] text-zinc-500">{tn('components.diagrams', d.diagrams.length)}</span>}
               </div>
             </motion.button>
           )
@@ -78,6 +81,7 @@ function ComponentGrid({ list }: { list: Doc[] }) {
 }
 
 function ComponentPage({ doc }: { doc: Doc }) {
+  const t = useT()
   const { model, go } = useStore()
   const info = useMemo(() => (model ? componentInfo(model, doc) : null), [model, doc])
   if (!model || !info) return null
@@ -86,9 +90,9 @@ function ComponentPage({ doc }: { doc: Doc }) {
   const lateral = [...info.idsByFamily.keys()].filter((f) => !CHAIN.some((c) => c.families.includes(f)))
 
   return (
-    <div className="mx-auto max-w-6xl px-10 py-8" data-ref-doc={doc.path} data-ref-label="componente">
+    <div className="mx-auto max-w-6xl px-10 py-8" data-ref-doc={doc.path} data-ref-label={t('components.componentRef')}>
       <button onClick={() => go('components')} className="flex items-center gap-1 text-xs text-zinc-500 hover:text-violet-500">
-        <ArrowLeft size={13} /> Componentes
+        <ArrowLeft size={13} /> {t('components.title')}
       </button>
       <div className="mt-3 flex items-start gap-4">
         <div className="min-w-0 flex-1">
@@ -101,14 +105,14 @@ function ComponentPage({ doc }: { doc: Doc }) {
           )}
         </div>
         <button onClick={() => go('doc', doc.path)} className="flex shrink-0 items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-2 text-sm font-medium text-white hover:bg-violet-500">
-          Leer el documento <ArrowUpRight size={15} />
+          {t('components.readDoc')} <ArrowUpRight size={15} />
         </button>
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         <div className="space-y-6">
           <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/40">
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-500">IDs que lo gobiernan</h2>
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-500">{t('components.governing')}</h2>
             {CHAIN.map((c) => {
               const ids = c.families.flatMap((f) => info.idsByFamily.get(f) ?? [])
               if (!ids.length) return null
@@ -127,7 +131,7 @@ function ComponentPage({ doc }: { doc: Doc }) {
             })}
             {lateral.length > 0 && (
               <div className="grid grid-cols-[8.5rem_1fr] gap-2">
-                <div className="pt-0.5 text-xs font-medium text-zinc-500">Laterales</div>
+                <div className="pt-0.5 text-xs font-medium text-zinc-500">{t('components.lateral')}</div>
                 <div className="flex flex-wrap gap-1">
                   {lateral.flatMap((f) => info.idsByFamily.get(f)!).map((id) => (
                     <IdChip key={id} raw={id} compact />
@@ -139,11 +143,11 @@ function ComponentPage({ doc }: { doc: Doc }) {
           {doc.diagrams.map((g) => (
             <div key={g.line}>
               <div className="text-sm font-medium text-zinc-600 dark:text-zinc-300">§ {g.heading}</div>
-              <MermaidBlock code={g.code} title={`${doc.name} · línea ${g.line}`} />
+              <MermaidBlock code={g.code} title={t('components.lineTitle', { name: doc.name, line: g.line })} />
             </div>
           ))}
           <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/40">
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-zinc-500">Estructura del documento</h2>
+            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-zinc-500">{t('components.structure')}</h2>
             <div className="columns-2 gap-6 text-[0.8rem]">
               {doc.headings
                 .filter((h) => h.level === 2 || h.level === 3)
@@ -162,7 +166,7 @@ function ComponentPage({ doc }: { doc: Doc }) {
 
         <aside className="space-y-4">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider text-zinc-500">
-            <Link2 size={14} /> Dónde más aparece
+            <Link2 size={14} /> {t('components.whereElse')}
           </h2>
           {[...byFolder.entries()].map(([folder, items]) => (
             <div key={folder}>
@@ -175,7 +179,7 @@ function ComponentPage({ doc }: { doc: Doc }) {
                 >
                   <FileText size={12} className="shrink-0 text-zinc-400" />
                   <span className="truncate">{r.doc.title}</span>
-                  <span className="ml-auto shrink-0 text-[0.65rem] text-zinc-400">{r.reason === 'enlaza' ? 'enlaza' : `${r.count}×`}</span>
+                  <span className="ml-auto shrink-0 text-[0.65rem] text-zinc-400">{r.reason === 'enlaza' ? t('components.links') : `${r.count}×`}</span>
                 </button>
               ))}
             </div>

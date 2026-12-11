@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts'
 import { github } from './api'
 import { INSTALL_URL } from './config'
 import type { OAuthReturn } from './oauth'
@@ -13,4 +14,4 @@ export async function completeSignIn(oauth: Extract<OAuthReturn, { kind: 'code' 
 
 /** Why a sign-in failed, as shown to the user. */
 export const signInError = (e: unknown): string =>
-  `No se pudo entrar con GitHub: ${e instanceof Error ? e.message : String(e)}`
+  tr('githubsource.signInFailed', { error: e instanceof Error ? e.message : String(e) })

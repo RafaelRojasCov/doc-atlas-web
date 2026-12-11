@@ -1,10 +1,13 @@
+import { tr } from '../i18n/index.ts'
+
 /** IndexedDB `doc-atlas`: remembered folder handles (v1) plus the GitHub stores added in v2. */
 
 export type StoreName = 'folders' | 'gh-session' | 'gh-repos' | 'gh-snapshots' | 'gh-blobs'
 
 const VERSION = 2
 
-export const BLOCKED = 'Cierra las otras pestañas de Doc Atlas y recarga esta para terminar de actualizar.'
+/** Why opening the database failed while an older tab still holds it; read when needed, so it follows the language. */
+export const blockedMessage = (): string => tr('source.dbBlocked')
 
 export function openDb(): Promise<IDBDatabase> {
   return new Promise((ok, fail) => {
@@ -33,7 +36,7 @@ export function openDb(): Promise<IDBDatabase> {
     // an older tab still holds a connection and did not close it: fail instead of waiting forever
     req.onblocked = () => {
       blocked = true
-      fail(new Error(BLOCKED))
+      fail(new Error(blockedMessage()))
     }
   })
 }

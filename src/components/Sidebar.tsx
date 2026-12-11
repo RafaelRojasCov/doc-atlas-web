@@ -10,6 +10,7 @@ import {
   FolderOpen,
   GitBranch,
   Home,
+  Languages,
   LogOut,
   Moon,
   Network,
@@ -24,6 +25,8 @@ import {
 import { useMemo, useState, type ReactNode } from 'react'
 import { FOLDER_LABEL, FOLDER_ORDER } from '../core/queries.ts'
 import { ensureAccess, forgetProject } from '../source/index.ts'
+import { LANGS, type Lang } from '../i18n/index.ts'
+import { useLang, useT, useTn } from '../i18n/react.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { useFolderOpener } from './FolderOpener.tsx'
 import { GithubNotice } from './GithubNotice.tsx'
@@ -36,6 +39,9 @@ export function Sidebar() {
   const [menu, setMenu] = useState(false)
   const [confirmDisconnect, setConfirmDisconnect] = useState(false)
   const gh = useGithub()
+  const t = useT()
+  const tn = useTn()
+  const [lang, setLang] = useLang()
   // the welcome screen shows the GitHub notice itself
   const onWelcome = !route.project || !projects.some((p) => p.name === route.project)
 
@@ -68,14 +74,14 @@ export function Sidebar() {
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold">{route.project || 'Doc Atlas'}</div>
-            <div className="truncate text-[0.7rem] text-zinc-500">Doc Atlas · {projects.length} proyectos</div>
+            <div className="truncate text-[0.7rem] text-zinc-500">{tn('sidebar.projects', projects.length)}</div>
           </div>
           <ChevronDown size={15} className="text-zinc-400" />
         </button>
         {!onWelcome && (
           <button
-            title="Cerrar proyecto"
-            aria-label="Cerrar proyecto"
+            title={t('sidebar.closeProject')}
+            aria-label={t('sidebar.closeProject')}
             onClick={() => {
               setMenu(false)
               closeProject()
@@ -110,7 +116,7 @@ export function Sidebar() {
                   </button>
                   {p.kind !== 'demo' && (
                     <button
-                      title={p.kind === 'github' ? 'Quitar de la lista (conserva tu trabajo local)' : 'Quitar de la lista (no borra la carpeta)'}
+                      title={p.kind === 'github' ? t('sidebar.forgetGithub') : t('sidebar.forgetLocal')}
                       onClick={async () => {
                         await forgetProject(p)
                         await refreshProjects()
@@ -125,7 +131,7 @@ export function Sidebar() {
               ))}
               <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
               <button onClick={addProject} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
-                <Plus size={14} /> Abrir carpeta de proyecto…
+                <Plus size={14} /> {t('sidebar.openFolder')}
               </button>
               {gh.user && (
                 <MenuBtn
@@ -134,7 +140,7 @@ export function Sidebar() {
                     gh.openPicker()
                   }}
                 >
-                  <GitBranch size={14} /> Abrir repo de GitHub…
+                  <GitBranch size={14} /> {t('sidebar.openRepo')}
                 </MenuBtn>
               )}
               {gh.enabled && !gh.user && (
@@ -144,7 +150,7 @@ export function Sidebar() {
                     gh.login()
                   }}
                 >
-                  <GitBranch size={14} /> Entrar con GitHub
+                  <GitBranch size={14} /> {t('sidebar.signIn')}
                 </MenuBtn>
               )}
               {!onWelcome && (
@@ -154,7 +160,7 @@ export function Sidebar() {
                     closeProject()
                   }}
                 >
-                  <X size={14} /> Cerrar proyecto
+                  <X size={14} /> {t('sidebar.closeProject')}
                 </MenuBtn>
               )}
               {gh.user && (
@@ -164,7 +170,7 @@ export function Sidebar() {
                     setConfirmDisconnect(true)
                   }}
                 >
-                  <LogOut size={14} /> Desconectar GitHub
+                  <LogOut size={14} /> {t('sidebar.disconnect')}
                 </MenuBtn>
               )}
             </motion.div>
@@ -175,19 +181,16 @@ export function Sidebar() {
         <ConfirmDialog
           open={confirmDisconnect}
           tone="danger"
-          title="¿Desconectar GitHub?"
-          confirmLabel="Desconectar"
+          title={t('sidebar.disconnectTitle')}
+          confirmLabel={t('sidebar.disconnectConfirm')}
           onCancel={() => setConfirmDisconnect(false)}
           onConfirm={() => {
             setConfirmDisconnect(false)
             void gh.logout()
           }}
         >
-          <p>
-            Se borrarán de este navegador la sesión, las copias descargadas y el trabajo local de tus repos de GitHub: lienzos,
-            diagramas editados y avance del recorrido.
-          </p>
-          <p>Tus carpetas locales no se tocan.</p>
+          <p>{t('sidebar.disconnectBody1')}</p>
+          <p>{t('sidebar.disconnectBody2')}</p>
         </ConfirmDialog>
       </div>
 
@@ -196,22 +199,22 @@ export function Sidebar() {
           onClick={() => setPaletteOpen(true)}
           className="flex flex-1 items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-sm text-zinc-500 transition hover:border-violet-400/60 dark:border-zinc-800 dark:bg-zinc-900"
         >
-          <Search size={14} /> Buscar ID, doc, término
+          <Search size={14} /> {t('sidebar.search')}
           <kbd className="ml-auto rounded border border-zinc-300 px-1 font-mono text-[0.65rem] dark:border-zinc-700">⌘K</kbd>
         </button>
       </div>
 
       <nav className="space-y-0.5 px-3 py-2">
-        <NavItem view="home" icon={<Home size={15} />} label="Inicio" />
-        <NavItem view="tour" icon={<Clapperboard size={15} />} label="Hacer recorrido" />
-        <NavItem view="arch" icon={<Network size={15} />} label="Arquitectura" />
-        <NavItem view="components" icon={<Blocks size={15} />} label="Componentes" />
-        <NavItem view="canvas" icon={<Workflow size={15} />} label="Lienzo" />
-        <NavItem view="catalog" icon={<Table2 size={15} />} label="Catálogo de IDs" />
+        <NavItem view="home" icon={<Home size={15} />} label={t('sidebar.nav.home')} />
+        <NavItem view="tour" icon={<Clapperboard size={15} />} label={t('sidebar.nav.tour')} />
+        <NavItem view="arch" icon={<Network size={15} />} label={t('sidebar.nav.arch')} />
+        <NavItem view="components" icon={<Blocks size={15} />} label={t('sidebar.nav.components')} />
+        <NavItem view="canvas" icon={<Workflow size={15} />} label={t('sidebar.nav.canvas')} />
+        <NavItem view="catalog" icon={<Table2 size={15} />} label={t('sidebar.nav.catalog')} />
       </nav>
 
       <div className="flex items-center px-5 pb-1 pt-3 text-[0.65rem] font-semibold uppercase tracking-wider text-zinc-400">
-        <BookMarked size={12} className="mr-1.5" /> Documentos
+        <BookMarked size={12} className="mr-1.5" /> {t('sidebar.documents')}
       </div>
       <div className="flex-1 overflow-y-auto px-3 pb-3">
         {folders.map(([folder, paths]) => {
@@ -241,7 +244,7 @@ export function Sidebar() {
                         <a
                           key={p}
                           data-ref-doc={p}
-                          data-ref-label="documento"
+                          data-ref-label={t('sidebar.refDoc')}
                           href={hrefFor(route.project, 'doc', p)}
                           className={`group flex items-center gap-1.5 rounded-md py-1 text-[0.78rem] ${folder ? 'pl-7' : 'pl-2'} pr-2 ${
                             active
@@ -264,15 +267,31 @@ export function Sidebar() {
       </div>
 
       <div className="flex items-center gap-1 border-t border-zinc-200 p-2 text-zinc-500 dark:border-zinc-800/80">
-        <FooterBtn title="Recargar documentación" onClick={reload}>
+        <FooterBtn title={t('sidebar.reload')} onClick={reload}>
           <RefreshCw size={14} />
         </FooterBtn>
-        <FooterBtn title="Cambiar tema" onClick={toggleTheme}>
+        <FooterBtn title={t('sidebar.theme')} onClick={toggleTheme}>
           {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
         </FooterBtn>
+        <label className="flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
+          <Languages size={14} />
+          <select
+            value={lang}
+            onChange={(e) => setLang(e.target.value as Lang)}
+            aria-label={t('sidebar.language')}
+            title={t('sidebar.language')}
+            className="cursor-pointer bg-transparent text-[0.7rem] outline-none [&>option]:bg-white [&>option]:text-zinc-800 dark:[&>option]:bg-zinc-900 dark:[&>option]:text-zinc-200"
+          >
+            {LANGS.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
         {model && (
           <span className="ml-auto pr-2 text-[0.68rem]">
-            {model.docs.size} docs · {[...model.entities.values()].filter((e) => e.definedIn).length} IDs
+            {t('sidebar.stats', { docs: model.docs.size, ids: [...model.entities.values()].filter((e) => e.definedIn).length })}
           </span>
         )}
       </div>

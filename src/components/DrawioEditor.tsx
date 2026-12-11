@@ -2,6 +2,8 @@ import { motion } from 'motion/react'
 import { Globe, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { tr } from '../i18n/index.ts'
+import { useLang, useT } from '../i18n/react.tsx'
 
 const ORIGIN = 'https://embed.diagrams.net'
 
@@ -17,6 +19,8 @@ export function DrawioEditor({ xml, title, dark, savedTo, onSave, onClose }: {
   onSave: (xml: string) => Promise<void>
   onClose: () => void
 }) {
+  const t = useT()
+  const [lang] = useLang()
   const frame = useRef<HTMLIFrameElement>(null)
   const xmlRef = useRef(xml)
 
@@ -35,9 +39,9 @@ export function DrawioEditor({ xml, title, dark, savedTo, onSave, onClose }: {
         try {
           await onSave(msg.xml)
           xmlRef.current = msg.xml
-          post({ action: 'status', message: `Guardado en ${savedTo}`, modified: false })
+          post({ action: 'status', message: tr('drawioeditor.saved', { path: savedTo }), modified: false })
         } catch (e) {
-          post({ action: 'dialog', title: 'No se pudo guardar', message: String(e), button: 'OK' })
+          post({ action: 'dialog', title: tr('drawioeditor.saveFailed'), message: String(e), button: 'OK' })
         }
         if (msg.exit) onClose()
       } else if (msg.event === 'exit') onClose()
@@ -46,16 +50,16 @@ export function DrawioEditor({ xml, title, dark, savedTo, onSave, onClose }: {
     return () => window.removeEventListener('message', onMessage)
   }, [title, savedTo, onSave, onClose])
 
-  const params = new URLSearchParams({ embed: '1', proto: 'json', spin: '1', saveAndExit: '1', lang: 'es', ui: dark ? 'dark' : 'kennedy', libraries: '1', noExitBtn: '0' })
+  const params = new URLSearchParams({ embed: '1', proto: 'json', spin: '1', saveAndExit: '1', lang, ui: dark ? 'dark' : 'kennedy', libraries: '1', noExitBtn: '0' })
   return createPortal(
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 flex flex-col bg-zinc-950/80 p-4 backdrop-blur-sm">
       <div className="flex items-center gap-3 rounded-t-xl border border-b-0 border-zinc-700 bg-zinc-900 px-4 py-2 text-xs text-zinc-300">
         <span className="font-semibold text-zinc-100">draw.io · {title}</span>
         <span className="flex items-center gap-1 text-amber-300/90">
-          <Globe size={13} /> Se carga desde embed.diagrams.net (requiere internet)
+          <Globe size={13} /> {t('drawioeditor.online')}
         </span>
-        <span className="text-zinc-500">Guardar escribe en {savedTo}; los documentos no se modifican.</span>
-        <button onClick={onClose} className="ml-auto rounded-md p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white" title="Cerrar sin guardar">
+        <span className="text-zinc-500">{t('drawioeditor.saveNote', { path: savedTo })}</span>
+        <button onClick={onClose} className="ml-auto rounded-md p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white" title={t('drawioeditor.closeNoSave')}>
           <X size={16} />
         </button>
       </div>

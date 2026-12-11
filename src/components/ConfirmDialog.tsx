@@ -2,6 +2,7 @@ import { TriangleAlert } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useId, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useT } from '../i18n/react.tsx'
 
 interface Props {
   open: boolean
@@ -16,7 +17,8 @@ interface Props {
 }
 
 /** In-app replacement for window.confirm: Escape or a click outside cancels, and focus starts on «Cancelar». */
-export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel = 'Cancelar', tone = 'default', onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel, tone = 'default', onConfirm, onCancel }: Props) {
+  const t = useT()
   const id = useId()
 
   useEffect(() => {
@@ -70,7 +72,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel
                 onClick={onCancel}
                 className="rounded-lg border border-zinc-300 px-3.5 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
               >
-                {cancelLabel}
+                {cancelLabel ?? t('confirm.cancel')}
               </button>
               <button
                 onClick={onConfirm}

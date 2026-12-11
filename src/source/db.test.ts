@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
-import { describe, expect, it } from 'vitest'
-import { BLOCKED, idbClear, idbClearMany, idbDelete, idbGet, idbGetAll, idbGetAllKeys, idbPut, idbPutIfPresent, openDb } from './db.ts'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { setLang } from '../i18n/index.ts'
+import { blockedMessage, idbClear, idbClearMany, idbDelete, idbGet, idbGetAll, idbGetAllKeys, idbPut, idbPutIfPresent, openDb } from './db.ts'
 
 describe('openDb', () => {
   it('migra de v1 a v2 conservando folders', async () => {
@@ -62,6 +63,9 @@ describe('idbClearMany', () => {
 })
 
 describe('cambios de versión con otras pestañas', () => {
+  beforeEach(() => setLang('es'))
+  afterEach(() => setLang('en'))
+
   const openRaw = (version: number, upgrade?: (db: IDBDatabase) => void) =>
     new Promise<IDBDatabase>((ok, fail) => {
       const req = indexedDB.open('doc-atlas', version)
@@ -89,8 +93,8 @@ describe('cambios de versión con otras pestañas', () => {
   it('una pestaña vieja que no suelta la conexión → error con instrucciones, sin colgarse', async () => {
     await deleteDb()
     const old = await openRaw(1, (db) => db.createObjectStore('folders', { keyPath: 'name' }))
-    await expect(openDb()).rejects.toThrow(BLOCKED)
-    expect(BLOCKED).toBe('Cierra las otras pestañas de Doc Atlas y recarga esta para terminar de actualizar.')
+    await expect(openDb()).rejects.toThrow(blockedMessage())
+    expect(blockedMessage()).toBe('Cierra las otras pestañas de Doc Atlas y recarga esta para terminar de actualizar.')
     old.close()
   })
 })

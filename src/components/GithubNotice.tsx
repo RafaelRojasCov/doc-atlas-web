@@ -1,9 +1,11 @@
 import { GitBranch, Info, X } from 'lucide-react'
 import { REVOKE_URL } from '../source/github/disconnect.ts'
-import { DISCONNECTED_LEAD, DISCONNECTED_LINK, useGithub } from '../state/github.tsx'
+import { useT } from '../i18n/react.tsx'
+import { disconnectedLead, disconnectedLink, useGithub } from '../state/github.tsx'
 
 /** The GitHub provider's notice: sign-in errors, expiry (with «Entrar con GitHub») and the post-disconnect revoke link. */
 export function GithubNotice({ className = '' }: { className?: string }) {
+  const t = useT()
   const { enabled, notice, noticeKind, dismissNotice, login, busy } = useGithub()
   if (!enabled || !notice) return null
   return (
@@ -12,9 +14,9 @@ export function GithubNotice({ className = '' }: { className?: string }) {
       <div className="min-w-0 flex-1">
         {noticeKind === 'disconnected' ? (
           <>
-            {DISCONNECTED_LEAD}{' '}
+            {disconnectedLead()}{' '}
             <a href={REVOKE_URL} target="_blank" rel="noreferrer" className="underline">
-              {DISCONNECTED_LINK}
+              {disconnectedLink()}
             </a>
             .
           </>
@@ -27,11 +29,11 @@ export function GithubNotice({ className = '' }: { className?: string }) {
             disabled={busy}
             className="mt-1.5 flex items-center gap-1.5 rounded-md bg-violet-600 px-2 py-1 font-medium text-white hover:bg-violet-500 disabled:opacity-60"
           >
-            <GitBranch size={12} /> Entrar con GitHub
+            <GitBranch size={12} /> {t('github.notice.signIn')}
           </button>
         )}
       </div>
-      <button title="Cerrar aviso" onClick={dismissNotice} className="shrink-0 rounded p-0.5 hover:bg-amber-500/20">
+      <button title={t('github.notice.close')} onClick={dismissNotice} className="shrink-0 rounded p-0.5 hover:bg-amber-500/20">
         <X size={13} />
       </button>
     </div>

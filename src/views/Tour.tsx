@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { InlineMd, Markdown } from '../components/Markdown.tsx'
 import { buildSeries, chaptersOf, minutes, sceneSeconds, type Chapter, type Scene } from '../core/series.ts'
 import { FOLDER_LABEL } from '../core/queries.ts'
+import { useT, useTn } from '../i18n/react.tsx'
 import { useStore } from '../state/store.tsx'
 
 type Frame = { kind: 'opening' } | { kind: 'scene'; chapter: Chapter; scene: Scene; s: number } | { kind: 'finale' }
@@ -26,6 +27,7 @@ type Frame = { kind: 'opening' } | { kind: 'scene'; chapter: Chapter; scene: Sce
 const posKey = (project: string) => `doc-atlas:tour:${project}`
 
 export function TourView() {
+  const t = useT()
   const { model, go, visited, markVisited } = useStore()
   const acts = useMemo(() => (model ? buildSeries(model) : []), [model])
   const chapters = useMemo(() => chaptersOf(acts), [acts])
@@ -133,26 +135,26 @@ export function TourView() {
           <span className="font-semibold">{model.name}</span>
           {chapter && (
             <>
-              <span className="text-zinc-400"> · Acto {chapter.act.n}: {chapter.act.title} · </span>
+              <span className="text-zinc-400">{` · ${t('tour.act', { n: chapter.act.n, title: chapter.act.title })} · `}</span>
               <span className="text-zinc-500">
-                Capítulo {chapter.index + 1} de {chapters.length}
-                {frame.kind === 'scene' && frame.s > 0 && ` · escena ${frame.s} de ${chapter.scenes.length - 1}`}
+                {t('tour.chapterOf', { n: chapter.index + 1, total: chapters.length })}
+                {frame.kind === 'scene' && frame.s > 0 && ` · ${t('tour.sceneOf', { s: frame.s, total: chapter.scenes.length - 1 })}`}
               </span>
             </>
           )}
         </div>
         {chapter && (
           <TopBtn
-            title="Abrir este punto en el lector"
+            title={t('tour.openInReaderTitle')}
             onClick={() => go('doc', chapter.doc.path, frame.kind === 'scene' && frame.scene.slug ? { h: frame.scene.slug } : undefined)}
           >
-            <BookOpen size={15} /> <span className="hidden sm:inline">Lector</span>
+            <BookOpen size={15} /> <span className="hidden sm:inline">{t('tour.reader')}</span>
           </TopBtn>
         )}
-        <TopBtn title="Capítulos (C)" onClick={() => setList((l) => !l)} active={list}>
-          <ListVideo size={15} /> <span className="hidden sm:inline">Capítulos</span>
+        <TopBtn title={t('tour.chaptersTitle')} onClick={() => setList((l) => !l)} active={list}>
+          <ListVideo size={15} /> <span className="hidden sm:inline">{t('tour.chapters')}</span>
         </TopBtn>
-        <TopBtn title="Salir del recorrido (Esc)" onClick={() => go('home')}>
+        <TopBtn title={t('tour.exitTitle')} onClick={() => go('home')}>
           <X size={16} />
         </TopBtn>
       </div>
@@ -215,7 +217,7 @@ export function TourView() {
             >
               {acts.map((a) => (
                 <div key={a.n} className="mb-4">
-                  <div className="text-[0.65rem] font-semibold uppercase tracking-wider text-violet-500">Acto {a.n}</div>
+                  <div className="text-[0.65rem] font-semibold uppercase tracking-wider text-violet-500">{t('tour.actLabel', { n: a.n })}</div>
                   <div className="mb-1.5 text-sm font-semibold">{a.title}</div>
                   {a.chapters.map((c) => {
                     const current = chapter === c
@@ -264,31 +266,31 @@ export function TourView() {
           })}
         </div>
         <div className="mt-2 flex items-center gap-2">
-          <TransportBtn title="Anterior (←)" onClick={prev} disabled={i === 0}>
+          <TransportBtn title={t('tour.prevTitle')} onClick={prev} disabled={i === 0}>
             <SkipBack size={16} />
           </TransportBtn>
           <button
-            title="Reproducir o pausar (espacio)"
+            title={t('tour.playTitle')}
             onClick={() => (frame.kind === 'opening' ? start(1) : frame.kind === 'finale' ? start(1) : setPlaying((p) => !p))}
             className="grid size-9 place-items-center rounded-full bg-violet-600 text-white shadow-lg shadow-violet-600/30 hover:bg-violet-500"
           >
             {playing && frame.kind === 'scene' ? <Pause size={16} /> : <Play size={16} className="translate-x-px" />}
           </button>
-          <TransportBtn title="Siguiente (→)" onClick={next} disabled={i === frames.length - 1}>
+          <TransportBtn title={t('tour.nextTitle')} onClick={next} disabled={i === frames.length - 1}>
             <SkipForward size={16} />
           </TransportBtn>
           <div className="ml-2 min-w-0 flex-1 truncate text-xs text-zinc-500">
             {frame.kind === 'scene'
               ? frame.scene.kind === 'title'
                 ? frame.chapter.doc.title
-                : `${frame.chapter.doc.title} — ${frame.scene.heading ?? 'Introducción'}`
+                : `${frame.chapter.doc.title} — ${frame.scene.heading ?? t('tour.intro')}`
               : frame.kind === 'opening'
-                ? 'Pulsa reproducir o usa ← → para avanzar a tu ritmo'
-                : 'Fin del recorrido'}
+                ? t('tour.openingHint')
+                : t('tour.theEnd')}
           </div>
           {frame.kind === 'scene' && (
             <span className="shrink-0 font-mono text-[0.68rem] tabular-nums text-zinc-400">
-              {playing ? `${Math.max(0, Math.ceil(duration - elapsed))} s` : 'en pausa'}
+              {playing ? `${Math.max(0, Math.ceil(duration - elapsed))} s` : t('tour.paused')}
             </span>
           )}
         </div>
@@ -307,39 +309,42 @@ function Opening(props: {
   onStart: () => void
   onResume: () => void
 }) {
+  const t = useT()
   const r = props.resume?.kind === 'scene' ? props.resume.chapter : null
   return (
     <div className="flex min-h-full flex-col items-center justify-center bg-gradient-to-b from-zinc-950 via-violet-950 to-zinc-950 px-6 text-center text-white">
       <motion.div initial={{ opacity: 0, letterSpacing: '0.6em' }} animate={{ opacity: 1, letterSpacing: '0.3em' }} transition={{ duration: 1.2 }} className="text-xs font-semibold uppercase text-violet-300">
-        {props.name} · el recorrido
+        {t('tour.openingName', { name: props.name })}
       </motion.div>
       <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.8 }} className="mt-5 max-w-3xl text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
         {props.title}
       </motion.h1>
       <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 }} className="mt-5 text-sm text-zinc-300">
-        {props.acts} actos · {props.chapters} capítulos · unos {props.minutes}
+        {t('tour.openingStats', { acts: props.acts, chapters: props.chapters, minutes: props.minutes })}
       </motion.p>
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.2 }} className="mt-8 flex flex-wrap justify-center gap-3">
         {r && (
           <button onClick={props.onResume} className="flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-zinc-900 hover:bg-zinc-200">
-            <Play size={16} /> Continuar · cap. {r.index + 1}
+            <Play size={16} /> {t('tour.resume', { n: r.index + 1 })}
           </button>
         )}
         <button
           onClick={props.onStart}
           className={`flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold ${r ? 'border border-white/30 hover:bg-white/10' : 'bg-white text-zinc-900 hover:bg-zinc-200'}`}
         >
-          {r ? <RotateCcw size={16} /> : <Play size={16} />} {r ? 'Desde el principio' : 'Comenzar'}
+          {r ? <RotateCcw size={16} /> : <Play size={16} />} {r ? t('tour.fromStart') : t('tour.begin')}
         </button>
       </motion.div>
       <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.6 }} className="mt-10 max-w-md text-xs leading-relaxed text-zinc-400">
-        Cada documento es un capítulo y cada sección una escena. Avanza solo a ritmo de lectura, o a tu ritmo con ← →. Espacio pausa, C muestra los capítulos y Esc sale.
+        {t('tour.howTo')}
       </motion.p>
     </div>
   )
 }
 
 function TitleCard({ chapter }: { chapter: Chapter }) {
+  const t = useT()
+  const tn = useTn()
   const { model } = useStore()
   const { doc, act } = chapter
   const firstOfAct = act.chapters[0] === chapter
@@ -350,20 +355,20 @@ function TitleCard({ chapter }: { chapter: Chapter }) {
     <div data-ref-doc={doc.path} className="flex min-h-full flex-col items-center justify-center bg-gradient-to-br from-zinc-950 via-zinc-900 to-violet-950 px-8 py-12 text-center text-white">
       {firstOfAct && (
         <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="mb-10">
-          <div className="text-xs font-semibold uppercase tracking-[0.35em] text-amber-300">Acto {act.n}</div>
+          <div className="text-xs font-semibold uppercase tracking-[0.35em] text-amber-300">{t('tour.actLabel', { n: act.n })}</div>
           <div className="mt-2 text-2xl font-semibold text-zinc-100">{act.title}</div>
           <div className="mx-auto mt-1 max-w-md text-sm text-zinc-400">{act.why}</div>
         </motion.div>
       )}
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: firstOfAct ? 0.5 : 0.1 }} className="text-xs font-semibold uppercase tracking-[0.3em] text-violet-300">
-        Capítulo {chapter.index + 1}
+        {t('tour.chapterN', { n: chapter.index + 1 })}
       </motion.div>
       <motion.h1
         initial={{ opacity: 0, y: 18, filter: 'blur(6px)' }}
         animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
         transition={{ delay: firstOfAct ? 0.7 : 0.25, duration: 0.7 }}
         data-line={doc.headings.find((h) => h.level === 1)?.line}
-        data-ref-label="título del documento"
+        data-ref-label={t('tour.docTitleRef')}
         className="mt-3 max-w-3xl text-3xl font-bold leading-tight tracking-tight sm:text-5xl"
       >
         {doc.title}
@@ -380,21 +385,21 @@ function TitleCard({ chapter }: { chapter: Chapter }) {
         >
           <Database size={14} className="mt-1 shrink-0 text-violet-300" />
           <span>
-            <span className="text-zinc-500">Fuente de verdad de </span>
+            <span className="text-zinc-500">{t('tour.sourceOf')} </span>
             <InlineMd text={doc.header.sourceOf} model={model} docPath={doc.path} />
           </span>
         </motion.div>
       )}
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: firstOfAct ? 1.5 : 1 }} className="mt-6 flex flex-wrap justify-center gap-2 text-xs text-zinc-300">
-        <Pill>{sections ? `${sections} escena${sections > 1 ? 's' : ''}` : 'una escena'}</Pill>
+        <Pill>{sections ? tn('tour.scenes', sections) : t('tour.oneScene')}</Pill>
         {doc.diagrams.length > 0 && (
           <Pill>
-            <Workflow size={12} /> {doc.diagrams.length} diagrama{doc.diagrams.length > 1 ? 's' : ''}
+            <Workflow size={12} /> {tn('tour.diagrams', doc.diagrams.length)}
           </Pill>
         )}
         {chapter.defines > 0 && (
           <Pill>
-            <Table2 size={12} /> define {chapter.defines} ID{chapter.defines > 1 ? 's' : ''}
+            <Table2 size={12} /> {tn('tour.defines', chapter.defines)}
           </Pill>
         )}
         <Pill>~{minutes(time)}</Pill>
@@ -404,13 +409,14 @@ function TitleCard({ chapter }: { chapter: Chapter }) {
 }
 
 function SceneBody({ chapter, scene }: { chapter: Chapter; scene: Scene }) {
+  const t = useT()
   const { model } = useStore()
   if (!model) return null
   return (
     <div className="mx-auto max-w-4xl px-8 py-10" data-ref-doc={chapter.doc.path}>
       <div className="mb-4 flex items-center gap-2 text-[0.7rem] font-semibold uppercase tracking-wider text-violet-500">
         <span>{chapter.doc.title}</span>
-        {!scene.heading && <span className="text-zinc-400">· Introducción</span>}
+        {!scene.heading && <span className="text-zinc-400">· {t('tour.intro')}</span>}
       </div>
       <article className="prose prose-zinc max-w-none dark:prose-invert prose-h2:mt-0 prose-h2:text-3xl prose-h2:tracking-tight prose-a:text-violet-600 dark:prose-a:text-violet-300">
         <Markdown text={scene.text} docPath={chapter.doc.path} model={model} />
@@ -420,23 +426,24 @@ function SceneBody({ chapter, scene }: { chapter: Chapter; scene: Scene }) {
 }
 
 function Finale(props: { chapters: number; seen: number; ids: number; diagrams: number; onRestart: () => void; onHome: () => void; onCatalog: () => void }) {
+  const t = useT()
   return (
     <div className="flex min-h-full flex-col items-center justify-center bg-gradient-to-b from-zinc-950 via-violet-950 to-zinc-950 px-6 text-center text-white">
       <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8 }} className="text-5xl font-bold tracking-tight">
-        Fin
+        {t('tour.end')}
       </motion.div>
       <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-4 text-sm text-zinc-300">
-        Viste {props.seen} de {props.chapters} capítulos · {props.ids} IDs · {props.diagrams} diagramas
+        {t('tour.seen', { seen: props.seen, chapters: props.chapters, ids: props.ids, diagrams: props.diagrams })}
       </motion.p>
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9 }} className="mt-8 flex flex-wrap justify-center gap-3">
         <button onClick={props.onHome} className="flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-zinc-900 hover:bg-zinc-200">
-          <Home size={16} /> Ir al inicio
+          <Home size={16} /> {t('tour.goHome')}
         </button>
         <button onClick={props.onCatalog} className="flex items-center gap-2 rounded-full border border-white/30 px-5 py-2.5 text-sm font-semibold hover:bg-white/10">
-          <Table2 size={16} /> Explorar los IDs
+          <Table2 size={16} /> {t('tour.exploreIds')}
         </button>
         <button onClick={props.onRestart} className="flex items-center gap-2 rounded-full border border-white/30 px-5 py-2.5 text-sm font-semibold hover:bg-white/10">
-          <RotateCcw size={16} /> Volver a verlo
+          <RotateCcw size={16} /> {t('tour.watchAgain')}
         </button>
       </motion.div>
     </div>

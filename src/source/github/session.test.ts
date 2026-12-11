@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setLang } from '../../i18n/index.ts'
 import {
   exchangeCode,
   getAccessToken,
@@ -62,6 +63,9 @@ function makeDeps(initial: Session | undefined, refresh?: AuthDeps['refresh']) {
 }
 
 describe('getAccessToken', () => {
+  beforeEach(() => setLang('es'))
+  afterEach(() => setLang('en'))
+
   it('sin sesión → NotSignedInError', async () => {
     const { deps } = makeDeps(undefined)
     await expect(getAccessToken(deps)).rejects.toBeInstanceOf(NotSignedInError)

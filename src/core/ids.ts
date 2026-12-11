@@ -1,28 +1,37 @@
+import { tr } from '../i18n/index.ts'
 import type { EntityStatus, FamilyInfo } from './types.ts'
+
+const chainStep = (key: string, families: string[]) => ({
+  get label() {
+    return tr(key)
+  },
+  families,
+})
 
 /** Traceability chain rank: F§ → DEC → BR/FR/NFR → ADR → BL → AC. null = lateral. */
 export const CHAIN: { label: string; families: string[] }[] = [
-  { label: 'Fundación', families: ['F§'] },
-  { label: 'Decisiones', families: ['DEC'] },
-  { label: 'Requisitos y reglas', families: ['BR', 'FR', 'NFR'] },
-  { label: 'Arquitectura', families: ['ADR'] },
-  { label: 'Backlog', families: ['BL'] },
-  { label: 'Aceptación', families: ['AC'] },
+  chainStep('ids.chain.foundation', ['F§']),
+  chainStep('ids.chain.decisions', ['DEC']),
+  chainStep('ids.chain.requirements', ['BR', 'FR', 'NFR']),
+  chainStep('ids.chain.architecture', ['ADR']),
+  chainStep('ids.chain.backlog', ['BL']),
+  chainStep('ids.chain.acceptance', ['AC']),
 ]
 
+/** `label` is a catalog key: it is translated when read, not when the model is built. */
 const DEFAULTS: Record<string, { label: string; source: string; color: string }> = {
-  'F§': { label: 'Sección de la especificación', source: 'product/PROJECT_FOUNDATION.md', color: '#a78bfa' },
-  DEC: { label: 'Decisión', source: 'product/DECISION_REGISTER.md', color: '#f59e0b' },
-  ASM: { label: 'Hipótesis', source: 'product/DECISION_REGISTER.md', color: '#fbbf24' },
-  BR: { label: 'Regla de negocio', source: 'product/BUSINESS_RULES.md', color: '#34d399' },
-  FR: { label: 'Requerimiento funcional', source: 'product/FUNCTIONAL_REQUIREMENTS.md', color: '#22d3ee' },
-  NFR: { label: 'Requerimiento no funcional', source: 'product/NON_FUNCTIONAL_REQUIREMENTS.md', color: '#38bdf8' },
-  RISK: { label: 'Riesgo', source: 'product/RISKS.md', color: '#f87171' },
-  LEG: { label: 'Pendiente legal', source: 'product/REGULATORY.md', color: '#fb923c' },
-  ADR: { label: 'Decisión de arquitectura', source: 'adr/', color: '#818cf8' },
-  TM: { label: 'Amenaza', source: 'security/THREAT_MODEL.md', color: '#f472b6' },
-  AC: { label: 'Criterio de aceptación', source: 'testing/ACCEPTANCE_CRITERIA.md', color: '#a3e635' },
-  BL: { label: 'Ítem de backlog', source: 'roadmap/BACKLOG.md', color: '#94a3b8' },
+  'F§': { label: 'ids.fam.foundation', source: 'product/PROJECT_FOUNDATION.md', color: '#a78bfa' },
+  DEC: { label: 'ids.fam.dec', source: 'product/DECISION_REGISTER.md', color: '#f59e0b' },
+  ASM: { label: 'ids.fam.asm', source: 'product/DECISION_REGISTER.md', color: '#fbbf24' },
+  BR: { label: 'ids.fam.br', source: 'product/BUSINESS_RULES.md', color: '#34d399' },
+  FR: { label: 'ids.fam.fr', source: 'product/FUNCTIONAL_REQUIREMENTS.md', color: '#22d3ee' },
+  NFR: { label: 'ids.fam.nfr', source: 'product/NON_FUNCTIONAL_REQUIREMENTS.md', color: '#38bdf8' },
+  RISK: { label: 'ids.fam.risk', source: 'product/RISKS.md', color: '#f87171' },
+  LEG: { label: 'ids.fam.leg', source: 'product/REGULATORY.md', color: '#fb923c' },
+  ADR: { label: 'ids.fam.adr', source: 'adr/', color: '#818cf8' },
+  TM: { label: 'ids.fam.tm', source: 'security/THREAT_MODEL.md', color: '#f472b6' },
+  AC: { label: 'ids.fam.ac', source: 'testing/ACCEPTANCE_CRITERIA.md', color: '#a3e635' },
+  BL: { label: 'ids.fam.bl', source: 'roadmap/BACKLOG.md', color: '#94a3b8' },
 }
 const EXTRA_COLORS = ['#e879f9', '#2dd4bf', '#facc15', '#60a5fa', '#c084fc', '#4ade80']
 
@@ -39,8 +48,20 @@ export function familyOf(id: string): string {
 /** Build the family table from README's prefix table rows (prefix cell, type cell, source cell). */
 export function buildFamilies(rows: { prefix: string; type: string; source: string }[]): Map<string, FamilyInfo> {
   const map = new Map<string, FamilyInfo>()
+  const labels = new Map<string, () => string>()
+  const info = (family: string, label: () => string, source: string | undefined, color: string): FamilyInfo => ({
+    family,
+    get label() {
+      return label()
+    },
+    source,
+    rank: rankOf(family),
+    color,
+  })
   for (const [family, d] of Object.entries(DEFAULTS)) {
-    map.set(family, { family, label: d.label, source: d.source, rank: rankOf(family), color: d.color })
+    const label = () => tr(d.label)
+    labels.set(family, label)
+    map.set(family, info(family, label, d.source, d.color))
   }
   let extra = 0
   for (const r of rows) {
@@ -51,13 +72,10 @@ export function buildFamilies(rows: { prefix: string; type: string; source: stri
     if (family === 'PO') continue
     const src = r.source.match(/`([^`]+)`/)?.[1] ?? r.source.match(/\(([^)]+\.md)\)/)?.[1] ?? r.source.match(/\[([^\]]+)\]/)?.[1]
     const prev = map.get(family)
-    map.set(family, {
-      family,
-      label: stripMd(r.type) || prev?.label || family,
-      source: src?.replace(/^docs\//, '') ?? prev?.source,
-      rank: rankOf(family),
-      color: prev?.color ?? EXTRA_COLORS[extra++ % EXTRA_COLORS.length],
-    })
+    const own = stripMd(r.type)
+    const label = own ? () => own : (labels.get(family) ?? (() => family))
+    labels.set(family, label)
+    map.set(family, info(family, label, src?.replace(/^docs\//, '') ?? prev?.source, prev?.color ?? EXTRA_COLORS[extra++ % EXTRA_COLORS.length]))
   }
   return map
 }
@@ -125,13 +143,13 @@ export function normalizeStatus(text: string, sectionHint = ''): EntityStatus {
   const cands: [EntityStatus, number][] = [
     ['superseded', first(/SUPERSEDED|REEMPLAZAD/)],
     ['rejected', first(/RECHAZAD|REJECTED/)],
-    ['delegated', first(/APROBAD[AO] \(DELEGADA\)|\(DELEGADA/)],
+    ['delegated', first(/APROBAD[AO] \(DELEGADA\)|\(DELEGADA|APPROVED \(DELEGATED\)|\(DELEGATED/)],
     ['approved', first(/APROBAD[AO]|APPROVED/)],
     ['accepted', first(/ACCEPTED|ACEPTAD/)],
     ['proposed', first(/PROPUEST[AO]|PROPOSED/)],
     ['pending', first(/PENDIENTE|PENDING|ABIERT[AO]/)],
     ['deferred', first(/DIFERID[AO]|DEFERRED/)],
-    ['closed', first(/CERRAD[AO]|DONE|HECHO/)],
+    ['closed', first(/CERRAD[AO]|CLOSED|DONE|HECHO/)],
   ]
   cands.sort((x, y) => x[1] - y[1])
   if (cands[0][1] !== Infinity) {
@@ -140,22 +158,22 @@ export function normalizeStatus(text: string, sectionHint = ''): EntityStatus {
     return cands[0][0]
   }
   const h = sectionHint.toLowerCase()
-  if (/aprobad/.test(h)) return 'approved'
-  if (/propuest/.test(h)) return 'proposed'
-  if (/pendiente|abiert/.test(h)) return 'pending'
-  if (/diferid/.test(h)) return 'deferred'
+  if (/aprobad|approved/.test(h)) return 'approved'
+  if (/propuest|proposed/.test(h)) return 'proposed'
+  if (/pendiente|abiert|pending/.test(h)) return 'pending'
+  if (/diferid|deferred/.test(h)) return 'deferred'
   return 'unknown'
 }
 
 export const STATUS_META: Record<EntityStatus, { label: string; cls: string }> = {
-  approved: { label: 'Aprobada', cls: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30' },
-  delegated: { label: 'Aprobada (delegada)', cls: 'bg-teal-500/15 text-teal-300 ring-teal-500/30' },
-  accepted: { label: 'Aceptada', cls: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30' },
-  proposed: { label: 'Propuesta', cls: 'bg-sky-500/15 text-sky-300 ring-sky-500/30' },
-  pending: { label: 'Pendiente', cls: 'bg-amber-500/15 text-amber-300 ring-amber-500/30' },
-  deferred: { label: 'Diferida', cls: 'bg-violet-500/15 text-violet-300 ring-violet-500/30' },
-  superseded: { label: 'Superseded', cls: 'bg-zinc-500/15 text-zinc-400 ring-zinc-500/30 line-through' },
-  rejected: { label: 'Rechazada', cls: 'bg-rose-500/15 text-rose-300 ring-rose-500/30' },
-  closed: { label: 'Cerrada', cls: 'bg-zinc-500/15 text-zinc-300 ring-zinc-500/30' },
-  unknown: { label: '—', cls: 'bg-zinc-500/10 text-zinc-500 ring-zinc-500/20' },
+  approved: { get label() { return tr('ids.status.approved') }, cls: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30' },
+  delegated: { get label() { return tr('ids.status.delegated') }, cls: 'bg-teal-500/15 text-teal-300 ring-teal-500/30' },
+  accepted: { get label() { return tr('ids.status.accepted') }, cls: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30' },
+  proposed: { get label() { return tr('ids.status.proposed') }, cls: 'bg-sky-500/15 text-sky-300 ring-sky-500/30' },
+  pending: { get label() { return tr('ids.status.pending') }, cls: 'bg-amber-500/15 text-amber-300 ring-amber-500/30' },
+  deferred: { get label() { return tr('ids.status.deferred') }, cls: 'bg-violet-500/15 text-violet-300 ring-violet-500/30' },
+  superseded: { get label() { return tr('ids.status.superseded') }, cls: 'bg-zinc-500/15 text-zinc-400 ring-zinc-500/30 line-through' },
+  rejected: { get label() { return tr('ids.status.rejected') }, cls: 'bg-rose-500/15 text-rose-300 ring-rose-500/30' },
+  closed: { get label() { return tr('ids.status.closed') }, cls: 'bg-zinc-500/15 text-zinc-300 ring-zinc-500/30' },
+  unknown: { get label() { return tr('ids.status.unknown') }, cls: 'bg-zinc-500/10 text-zinc-500 ring-zinc-500/20' },
 }

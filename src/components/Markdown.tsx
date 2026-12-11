@@ -4,6 +4,7 @@ import rehypeSlug from 'rehype-slug'
 import remarkGfm from 'remark-gfm'
 import { resolvePath } from '../core/indexer.ts'
 import type { ProjectModel } from '../core/types.ts'
+import { tr } from '../i18n/index.ts'
 import { useStore } from '../state/store.tsx'
 import { IdChip, TermChip } from './chips.tsx'
 import { MermaidBlock } from './Mermaid.tsx'
@@ -117,7 +118,7 @@ function makeComponents(model: ProjectModel, docPath: string, go: ReturnType<typ
       }
       const external = /^[a-z]+:/i.test(href)
       return (
-        <a {...props} href={external ? href : undefined} target="_blank" rel="noreferrer" title={external ? href : `${href} (fuera de docs/)`}>
+        <a {...props} href={external ? href : undefined} target="_blank" rel="noreferrer" title={external ? href : tr('markdown.outsideDocs', { href })}>
           {children}
         </a>
       )

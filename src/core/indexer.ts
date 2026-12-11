@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts'
 import {
   buildFamilies,
   buildIdRegex,
@@ -166,10 +167,11 @@ function parseDoc(f: DocFile): ParsedDoc {
     if (!l.startsWith('>')) continue
     const t = l.replace(/^>\s*/, '')
     const plain = stripMd(t)
-    if (/^fuente de verdad/i.test(plain)) header.sourceOf = plain.replace(/^fuente de verdad( de)?:?\s*/i, '')
+    // documents may be in Spanish or English
+    if (/^(fuente de verdad|source of truth)/i.test(plain)) header.sourceOf = plain.replace(/^(?:fuente de verdad(?: de)?|source of truth(?: of)?):?\s*/i, '')
     else if (/^(estado|status)\b/i.test(plain)) header.status = plain.replace(/^(estado|status):?\s*/i, '')
-    else if (/^referencias/i.test(plain)) header.refs = plain.replace(/^referencias:?\s*/i, '')
-    else if (/^última revisión/i.test(plain) && !header.status) header.status = plain
+    else if (/^(referencias|references)/i.test(plain)) header.refs = plain.replace(/^(?:referencias|references):?\s*/i, '')
+    else if (/^(última revisión|last review)/i.test(plain) && !header.status) header.status = plain
   }
 
   const parts = f.path.split('/')
@@ -254,7 +256,7 @@ export function buildModel(name: string, files: DocFile[]): ProjectModel {
         let status = struck ? 'superseded' : normalizeStatus(explicit ?? '', hint)
         if (status === 'unknown' && !statusCol && ['DEC', 'ASM', 'LEG'].includes(family)) status = normalizeStatus(rowText.slice(0, 160))
         const titleCol =
-          pickColumn(columns, /^(decisi|regla|requer|t[ií]tulo|criterio|riesgo|amenaza|[ií]tem|descrip|hip[oó]tesis|tema|pendiente)/i) ??
+          pickColumn(columns, /^(decisi|regla|rule|requer|requirement|t[ií]tulo|title|criterio|criterion|riesgo|risk|amenaza|threat|[ií]tem|descrip|hip[oó]tesis|assumption|tema|topic|pendiente|pending)/i) ??
           Object.values(columns)[0] ??
           ''
         entities.set(id, {
@@ -323,7 +325,10 @@ export function buildModel(name: string, files: DocFile[]): ProjectModel {
         title: m[2],
         columns: { Sección: h.text },
         status: 'approved',
-        statusText: 'Inmutable',
+        // read lazily: the model is built once but must follow the current language
+        get statusText() {
+          return tr('indexer.immutable')
+        },
         listedIn: [],
       })
     }
@@ -452,7 +457,7 @@ function ghost(entities: Map<string, Entity>, id: string): Entity {
 }
 
 function boldStatus(text: string): string | undefined {
-  const m = text.match(/\*\*([^*]*(?:APROBAD|PROPUEST|PENDIENTE|DIFERID|SUPERSEDED|RECHAZAD|ACCEPTED|PROPOSED|CERRAD)[^*]*)\*\*/i)
+  const m = text.match(/\*\*([^*]*(?:APROBAD|PROPUEST|PENDIENTE|DIFERID|SUPERSEDED|RECHAZAD|ACCEPTED|PROPOSED|CERRAD|APPROVED|PENDING|DEFERRED|REJECTED|CLOSED)[^*]*)\*\*/i)
   if (m) return m[1]
   return /SUPERSEDED/.test(text) ? 'SUPERSEDED' : undefined
 }

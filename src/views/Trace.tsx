@@ -4,22 +4,25 @@ import { useMemo, useState } from 'react'
 import { IdChip, StatusBadge } from '../components/chips.tsx'
 import { InlineMd } from '../components/Markdown.tsx'
 import { FOLDER_LABEL, mentionsByDoc, trace } from '../core/queries.ts'
+import { useT, useTn } from '../i18n/react.tsx'
 import { useStore } from '../state/store.tsx'
 
 export function TraceView() {
+  const t = useT()
+  const tn = useTn()
   const { model, route, go } = useStore()
   const id = route.arg
   const [depth, setDepth] = useState(2)
   const [showAllMentions, setShowAllMentions] = useState(false)
   const [includeArchive, setIncludeArchive] = useState(false)
-  const t = useMemo(() => (model ? trace(model, id, depth) : null), [model, id, depth])
+  const tr = useMemo(() => (model ? trace(model, id, depth) : null), [model, id, depth])
   const groups = useMemo(() => (model ? mentionsByDoc(model, id) : []), [model, id])
   if (!model) return null
   const e = model.entities.get(id)
-  if (!e || !t)
+  if (!e || !tr)
     return (
       <div className="m-10 flex items-center gap-2 text-zinc-500">
-        <Ghost size={18} /> {id} no aparece en la documentación.
+        <Ghost size={18} /> {t('trace.notFound', { id })}
       </div>
     )
   const fam = model.families.get(e.family)
@@ -30,7 +33,7 @@ export function TraceView() {
   return (
     <div className="mx-auto max-w-[1400px] px-10 py-8">
       {/* header */}
-      <div className="flex items-start gap-4" data-ref-doc={e.definedIn ?? undefined} data-line={e.definedIn ? e.line : undefined} data-line-end={e.definedIn ? e.line : undefined} data-ref-label="definición del ID">
+      <div className="flex items-start gap-4" data-ref-doc={e.definedIn ?? undefined} data-line={e.definedIn ? e.line : undefined} data-line-end={e.definedIn ? e.line : undefined} data-ref-label={t('trace.idDefRef')}>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
             <span className="rounded-md px-1.5 py-0.5 font-medium" style={{ color: fam?.color, backgroundColor: `${fam?.color}1a` }}>
@@ -52,7 +55,7 @@ export function TraceView() {
           {e.title && <p className="mt-2 max-w-4xl text-lg leading-snug text-zinc-700 dark:text-zinc-200">{e.title}</p>}
           {!e.definedIn && (
             <p className="mt-3 flex items-center gap-2 text-sm text-amber-500">
-              <Ghost size={15} /> Se menciona, pero no tiene fila en su fuente de verdad ({fam?.source ?? '¿?'}).
+              <Ghost size={15} /> {t('trace.noRow', { source: fam?.source ?? t('trace.unknownSource') })}
             </p>
           )}
         </div>
@@ -61,7 +64,7 @@ export function TraceView() {
             onClick={() => go('doc', e.definedIn!, { id: e.id, line: String(e.line) })}
             className="flex shrink-0 items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-2 text-sm font-medium text-white shadow hover:bg-violet-500"
           >
-            Ver en su documento <ArrowUpRight size={15} />
+            {t('trace.viewInDoc')} <ArrowUpRight size={15} />
           </button>
         )}
       </div>
@@ -72,17 +75,17 @@ export function TraceView() {
       <section className="mt-8">
         <div className="mb-3 flex items-center gap-2">
           <GitBranch size={16} className="text-violet-500" />
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500">Cadena de trazabilidad</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500">{t('trace.chain')}</h2>
           <span className="text-xs text-zinc-500">F§ → DEC → BR/FR/NFR → ADR → BL → AC</span>
           <button
             onClick={() => go('canvas', `trace:${id}`, { depth: String(depth) })}
             className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-violet-500 hover:bg-violet-500/10"
-            title="Abre la traza como grafo reorganizable, exportable a draw.io"
+            title={t('trace.canvasTitle')}
           >
-            <Workflow size={13} /> Ver en lienzo
+            <Workflow size={13} /> {t('trace.viewCanvas')}
           </button>
           <div className="flex items-center gap-1 text-xs text-zinc-500">
-            Profundidad
+            {t('trace.depth')}
             {[1, 2, 3].map((d) => (
               <button
                 key={d}
@@ -95,7 +98,7 @@ export function TraceView() {
           </div>
         </div>
         <div className="grid grid-cols-6 gap-3">
-          {t.columns.map((c) => {
+          {tr.columns.map((c) => {
             const isFocusCol = c.ids.some((x) => x.depth === 0)
             return (
               <div
@@ -141,11 +144,11 @@ export function TraceView() {
             )
           })}
         </div>
-        {t.lateral.length > 0 && (
+        {tr.lateral.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-dashed border-zinc-300 px-3 py-2 dark:border-zinc-800">
             <Layers size={13} className="text-zinc-400" />
-            <span className="mr-1 text-xs text-zinc-500">Laterales (riesgos, hipótesis, legal, amenazas):</span>
-            {t.lateral.map((l) => (
+            <span className="mr-1 text-xs text-zinc-500">{t('trace.lateral')}</span>
+            {tr.lateral.map((l) => (
               <IdChip key={l} raw={l} compact />
             ))}
           </div>
@@ -156,13 +159,13 @@ export function TraceView() {
       <section className="mt-10">
         <div className="mb-3 flex items-center gap-2">
           <MapPin size={16} className="text-violet-500" />
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500">Dónde se explica</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500">{t('trace.whereExplained')}</h2>
           <span className="text-xs text-zinc-500">
-            {visibleGroups.length} documentos · {visibleGroups.reduce((n, g) => n + g.items.length, 0)} menciones
+            {tn('trace.docs', visibleGroups.length)} · {tn('trace.mentions', visibleGroups.reduce((n, g) => n + g.items.length, 0))}
           </span>
           {groups.some((g) => g.doc.isArchive) && (
             <label className="ml-auto flex items-center gap-1.5 text-xs text-zinc-500">
-              <input type="checkbox" checked={includeArchive} onChange={(ev) => setIncludeArchive(ev.target.checked)} /> incluir archivo histórico
+              <input type="checkbox" checked={includeArchive} onChange={(ev) => setIncludeArchive(ev.target.checked)} /> {t('trace.includeArchive')}
             </label>
           )}
         </div>
@@ -180,7 +183,7 @@ export function TraceView() {
                     key={m.line}
                     data-line={m.line}
                     data-line-end={m.line}
-                    data-ref-label="mención"
+                    data-ref-label={t('trace.mentionRef')}
                     onClick={() => go('doc', doc.path, { id, line: String(m.line) })}
                     className="block w-full rounded-lg px-2 py-1 text-left text-[0.75rem] leading-snug text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800/60"
                   >
@@ -195,7 +198,7 @@ export function TraceView() {
         {visibleGroups.length > 8 && (
           <button onClick={() => setShowAllMentions((v) => !v)} className="mt-3 flex items-center gap-1 text-sm text-violet-500 hover:underline">
             <ChevronDown size={14} className={showAllMentions ? 'rotate-180' : ''} />
-            {showAllMentions ? 'Ver menos' : `Ver los ${visibleGroups.length} documentos`}
+            {showAllMentions ? t('trace.seeLess') : t('trace.seeAllDocs', { n: visibleGroups.length })}
           </button>
         )}
       </section>
@@ -204,7 +207,7 @@ export function TraceView() {
         <section className="mt-10">
           <div className="mb-3 flex items-center gap-2">
             <Rows3 size={16} className="text-violet-500" />
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500">También aparece como fila en</h2>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500">{t('trace.alsoRow')}</h2>
           </div>
           <div className="space-y-2">
             {e.listedIn.map((l) => (
@@ -229,6 +232,7 @@ export function TraceView() {
 }
 
 function Details({ cols }: { cols: [string, string][] }) {
+  const t = useT()
   const { model, route } = useStore()
   const total = cols.reduce((n, [, v]) => n + v.length, 0)
   const [open, setOpen] = useState(total < 900)
@@ -250,7 +254,7 @@ function Details({ cols }: { cols: [string, string][] }) {
           onClick={() => setOpen(true)}
           className="absolute inset-x-0 bottom-0 flex h-16 items-end justify-center rounded-b-xl bg-gradient-to-t from-white pb-2 text-xs font-medium text-violet-500 dark:from-zinc-900"
         >
-          Ver detalle completo
+          {t('trace.fullDetail')}
         </button>
       )}
     </div>

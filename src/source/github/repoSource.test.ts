@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { setLang } from '../../i18n/index.ts'
 import type { GhApi } from './api'
 import { GhHttpError } from './api'
 import type { RepoCache, Snapshot } from './cache'
@@ -71,6 +72,9 @@ const two = () => ({ 'a.md': { sha: 's1', text: '# A' }, 'sub/b.md': { sha: 's2'
 const sorted = (r: { files: { path: string }[] }) => r.files.map((x) => x.path).sort()
 
 describe('loadRepoDocs', () => {
+  beforeEach(() => setLang('es'))
+  afterEach(() => setLang('en'))
+
   it('primera carga descarga cada blob y guarda la instantánea', async () => {
     const f = fake(two())
     const cache = memCache()

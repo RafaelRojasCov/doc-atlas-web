@@ -17,7 +17,7 @@ export default defineConfig({
       manifest: {
         name: 'Doc Atlas',
         short_name: 'Doc Atlas',
-        description: 'Visor de documentación de Discovery & Architecture. Lee tus carpetas localmente, sin subirlas.',
+        description: 'Documentation viewer for Discovery & Architecture. Reads your folders locally, never uploads them.',
         lang: 'es',
         start_url: './',
         scope: './',

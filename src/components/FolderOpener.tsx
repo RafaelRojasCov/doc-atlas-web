@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { FolderOpen, ShieldCheck, WifiOff } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
+import { useT } from '../i18n/react.tsx'
 import { addProjectFromFiles, canPickDirectory, openFolder, type ProjectRef } from '../source/index.ts'
 
 const SKIP_KEY = 'doc-atlas:skip-folder-notice'
@@ -11,6 +12,7 @@ const SKIP_KEY = 'doc-atlas:skip-folder-notice'
  * the user gesture the browser requires.
  */
 export function useFolderOpener(onOpened: (p: ProjectRef) => void | Promise<void>): { open: () => void; ui: ReactNode } {
+  const t = useT()
   const input = useRef<HTMLInputElement>(null)
   const [notice, setNotice] = useState(false)
   const [skip, setSkip] = useState(false)
@@ -63,38 +65,44 @@ export function useFolderOpener(onOpened: (p: ProjectRef) => void | Promise<void
               <div className="flex items-center gap-2">
                 <ShieldCheck size={20} className="text-emerald-500" />
                 <h2 id="folder-notice-title" className="text-base font-semibold">
-                  Tu carpeta no sale de tu equipo
+                  {t('folder.title')}
                 </h2>
               </div>
               <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-300">
                 {canPickDirectory ? (
                   <>
-                    El navegador te preguntará si permites que el sitio <b>vea los archivos</b> de la carpeta.
+                    {t('folder.permPre')}
+                    <b>{t('folder.permBold')}</b>
+                    {t('folder.permPost')}
                   </>
                 ) : (
                   <>
-                    El navegador te preguntará si quieres <b>«subir»</b> los archivos. Es su texto genérico para cualquier selector de carpetas.
+                    {t('folder.uploadPre')}
+                    <b>{t('folder.uploadBold')}</b>
+                    {t('folder.uploadPost')}
                   </>
                 )}{' '}
-                Doc Atlas solo los <b>lee dentro del navegador</b>: no se envían a ningún servidor y la app nunca escribe en la carpeta.
+                {t('folder.readPre')}
+                <b>{t('folder.readBold')}</b>
+                {t('folder.readPost')}
               </p>
               <ul className="mt-3 space-y-1.5 text-xs text-zinc-500">
                 <li className="flex gap-2">
-                  <WifiOff size={14} className="mt-0.5 shrink-0" /> Funciona sin conexión: puedes desconectar internet antes de abrirla.
+                  <WifiOff size={14} className="mt-0.5 shrink-0" /> {t('folder.offline')}
                 </li>
                 <li className="flex gap-2">
-                  <ShieldCheck size={14} className="mt-0.5 shrink-0" /> Para comprobarlo, abre las herramientas de desarrollo (pestaña Network): no verás tus documentos salir.
+                  <ShieldCheck size={14} className="mt-0.5 shrink-0" /> {t('folder.verify')}
                 </li>
               </ul>
               <div className="mt-5 flex items-center gap-3">
                 <label className="flex items-center gap-1.5 text-xs text-zinc-500">
-                  <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} /> No volver a mostrar
+                  <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} /> {t('folder.dontShow')}
                 </label>
                 <button onClick={() => setNotice(false)} className="ml-auto rounded-lg px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
-                  Cancelar
+                  {t('folder.cancel')}
                 </button>
                 <button onClick={proceed} autoFocus className="flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-violet-500">
-                  <FolderOpen size={15} /> Elegir carpeta
+                  <FolderOpen size={15} /> {t('folder.choose')}
                 </button>
               </div>
             </motion.div>

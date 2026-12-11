@@ -1,4 +1,5 @@
 import type { DocFile } from '../../core/types.ts'
+import { locale, tr } from '../../i18n/index.ts'
 import { GhHttpError, github, type GhApi, type GhRepo } from './api.ts'
 import { exclusiveShas, idbCache, type RepoCache, type Snapshot } from './cache.ts'
 import { NotSignedInError, SessionExpiredError, TransientAuthError } from './session.ts'
@@ -25,9 +26,7 @@ const viaApi = async <T>(call: () => Promise<T>): Promise<T> => {
 }
 
 const CONCURRENCY = 8
-const TRUNCATED = 'GitHub devolvió el árbol incompleto; puede faltar algún documento.'
-const NO_NETWORK = 'No hay conexión con GitHub y este repo no tiene copia descargada.'
-const NO_SESSION = 'Entra con GitHub para abrir este repo.'
+const truncatedNotice = () => tr('githubsource.truncated')
 
 /** Network down, Worker or GitHub temporarily failing: worth falling back to the offline copy. */
 const isTransient = (e: unknown) =>
@@ -64,7 +63,7 @@ export async function loadRepoDocs(
 
   try {
     const head = await viaApi(() => api.headTree(repo.fullName, repo.defaultBranch))
-    if (snap && cached && snap.commitSha === head.commitSha) return { files: cached, notice: snap.truncated ? TRUNCATED : undefined }
+    if (snap && cached && snap.commitSha === head.commitSha) return { files: cached, notice: snap.truncated ? truncatedNotice() : undefined }
 
     const { entries, truncated } = await viaApi(() => api.tree(repo.fullName, head.treeSha))
     const docs = docsEntries(entries)
@@ -80,16 +79,16 @@ export async function loadRepoDocs(
     await cache.putSnapshot({ fullName: repo.fullName, commitSha: head.commitSha, files: docs, savedAt: now(), truncated })
     // only this repo's old blobs: another load in flight may be downloading blobs no snapshot references yet
     await cache.deleteBlobs(exclusiveShas(snap, await cache.allSnapshots()))
-    return { files: docs.map((d) => ({ path: d.path, text: texts.get(d.sha) ?? '' })), notice: truncated ? TRUNCATED : undefined }
+    return { files: docs.map((d) => ({ path: d.path, text: texts.get(d.sha) ?? '' })), notice: truncated ? truncatedNotice() : undefined }
   } catch (err) {
     if (!(err instanceof ApiFailure)) throw err
     const e = err.cause
     const offline = isTransient(e)
     if (!offline && !(e instanceof NotSignedInError) && !(e instanceof SessionExpiredError)) throw e
     if (snap && cached) {
-      const copy = 'Copia sin conexión del ' + new Date(snap.savedAt).toLocaleString('es')
-      return { files: cached, notice: snap.truncated ? copy + ' · ' + TRUNCATED : copy }
+      const copy = tr('githubsource.offlineCopy', { date: new Date(snap.savedAt).toLocaleString(locale()) })
+      return { files: cached, notice: snap.truncated ? copy + ' · ' + truncatedNotice() : copy }
     }
-    throw new Error(offline ? NO_NETWORK : NO_SESSION)
+    throw new Error(tr(offline ? 'githubsource.noNetwork' : 'githubsource.noSession'))
   }
 }

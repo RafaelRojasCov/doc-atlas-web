@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts'
 import { CHAIN, rankOf } from './ids.ts'
 import type { Doc, Entity, Mention, ProjectModel } from './types.ts'
 
@@ -62,7 +63,13 @@ export function trace(model: ProjectModel, id: string, maxDepth = 3, perColumn =
       .slice(0, perColumn)
       .map(([nid, depth]) => ({ id: nid, depth }))
     if (rank === fr) ids.unshift({ id, depth: 0 })
-    return { label: c.label, rank, ids }
+    return {
+      get label() {
+        return c.label
+      },
+      rank,
+      ids,
+    }
   })
   return {
     focus,
@@ -89,21 +96,10 @@ export const FOLDER_ORDER = (f: string) => {
   return i < 0 ? ORDER.length - 1 : i
 }
 
-export const FOLDER_LABEL: Record<string, string> = {
-  '': 'Raíz',
-  product: 'Producto',
-  architecture: 'Arquitectura',
-  domain: 'Dominio',
-  adr: 'ADR',
-  api: 'API',
-  database: 'Base de datos',
-  persistence: 'Persistencia',
-  security: 'Seguridad',
-  testing: 'Pruebas',
-  roadmap: 'Roadmap',
-  runbooks: 'Runbooks',
-  reviews: 'Revisiones',
-  archive: 'Archivo (histórico)',
+/** Folder names as shown in the UI; read lazily so they follow the current language. */
+export const FOLDER_LABEL: Record<string, string> = {}
+for (const f of ['', 'product', 'architecture', 'domain', 'adr', 'api', 'database', 'persistence', 'security', 'testing', 'roadmap', 'runbooks', 'reviews', 'archive']) {
+  Object.defineProperty(FOLDER_LABEL, f, { enumerable: true, get: () => tr(`queries.folder.${f || 'root'}`) })
 }
 
 // ---------------------------------------------------------------- guided tour
@@ -115,45 +111,26 @@ export interface TourStep {
   docs: string[]
 }
 
-const TOUR_SPEC: { title: string; why: string; candidates: (string | RegExp)[] }[] = [
-  {
-    title: 'El mapa',
-    why: 'Fuentes de verdad, significado de los IDs y la cadena de trazabilidad. Úsalo como índice, no lo leas de corrido.',
-    candidates: ['README.md'],
-  },
-  {
-    title: 'Qué problema resuelve',
-    why: 'Qué se construye, para quién, y qué incluye o excluye la primera versión.',
-    candidates: ['product/PRD.md', 'product/MVP_SCOPE.md'],
-  },
-  {
-    title: 'El lenguaje y las reglas',
-    why: 'El glosario define los nombres canónicos; las reglas explican el comportamiento.',
-    candidates: ['product/GLOSSARY.md', 'product/BUSINESS_RULES.md'],
-  },
-  {
-    title: 'El modelo mental del sistema',
-    why: 'Contenedores, módulos y servicios externos. Luego los diagramas C4 de contexto y contenedores.',
-    candidates: ['architecture/OVERVIEW.md', 'architecture/C4_CONTEXT.md', 'architecture/C4_CONTAINERS.md'],
-  },
-  {
-    title: 'El dominio',
-    why: 'Mapa de módulos, y para cada uno: estado, comandos, eventos y responsabilidades.',
-    candidates: ['domain/README.md', /^domain\/(?!README).+\.md$/],
-  },
-  {
-    title: 'Implementación y verificación',
-    why: 'Lo que se intercambia (API), lo que se guarda (datos) y cómo se verifica (aceptación).',
-    candidates: [/^api\/.+\.md$/, /^database\/.+\.md$/, /^persistence\/.+\.md$/, 'testing/ACCEPTANCE_CRITERIA.md'],
-  },
+const TOUR_SPEC: { key: string; candidates: (string | RegExp)[] }[] = [
+  { key: 'map', candidates: ['README.md'] },
+  { key: 'problem', candidates: ['product/PRD.md', 'product/MVP_SCOPE.md'] },
+  { key: 'language', candidates: ['product/GLOSSARY.md', 'product/BUSINESS_RULES.md'] },
+  { key: 'model', candidates: ['architecture/OVERVIEW.md', 'architecture/C4_CONTEXT.md', 'architecture/C4_CONTAINERS.md'] },
+  { key: 'domain', candidates: ['domain/README.md', /^domain\/(?!README).+\.md$/] },
+  { key: 'impl', candidates: [/^api\/.+\.md$/, /^database\/.+\.md$/, /^persistence\/.+\.md$/, 'testing/ACCEPTANCE_CRITERIA.md'] },
 ]
 
 export function buildTour(model: ProjectModel): TourStep[] {
   const paths = [...model.docs.keys()]
   return TOUR_SPEC.map((s, i) => ({
     n: i + 1,
-    title: s.title,
-    why: s.why,
+    // read lazily: the tour is built once per model but must follow the current language
+    get title() {
+      return tr(`queries.tour.${s.key}.title`)
+    },
+    get why() {
+      return tr(`queries.tour.${s.key}.why`)
+    },
     docs: s.candidates.flatMap((c) => (typeof c === 'string' ? (model.docs.has(c) ? [c] : []) : paths.filter((p) => c.test(p)))),
   })).filter((s) => s.docs.length)
 }

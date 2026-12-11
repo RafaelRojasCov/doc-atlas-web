@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts'
 import type { GEdge, GNode, Graph } from './graph.ts'
 import { familyOf, rankOf } from './ids.ts'
 import { graphKind, mermaidToGraph } from './mermaidGraph.ts'
@@ -12,7 +13,18 @@ export interface CanvasSource {
 
 /** Every graph the canvas can open: the module map, each convertible diagram, and traces. */
 export function canvasSources(model: ProjectModel): CanvasSource[] {
-  const out: CanvasSource[] = [{ key: 'modules', title: 'Mapa de módulos del dominio', group: 'Generados' }]
+  // translated fields are getters: the list is memoized per model but must follow the current language
+  const out: CanvasSource[] = [
+    {
+      key: 'modules',
+      get title() {
+        return tr('graphs.modules')
+      },
+      get group() {
+        return tr('graphs.generated')
+      },
+    },
+  ]
   for (const d of orderedDiagramDocs(model)) {
     d.diagrams.forEach((g, i) => {
       if (!graphKind(g.code)) return
@@ -48,8 +60,10 @@ export function diagramGraph(model: ProjectModel, docPath: string, index: number
   const doc = model.docs.get(docPath)
   const d = doc?.diagrams[index]
   if (!doc || !d) return null
-  const g = mermaidToGraph(d.code, `diagram:${docPath}:${index}`, d.heading && d.heading !== doc.title ? `${doc.title} · ${d.heading}` : doc.title, `${docPath} · línea ${d.line}`)
-  return g && annotate(model, g)
+  const g = mermaidToGraph(d.code, `diagram:${docPath}:${index}`, d.heading && d.heading !== doc.title ? `${doc.title} · ${d.heading}` : doc.title, '')
+  if (!g) return null
+  Object.defineProperty(g, 'source', { enumerable: true, configurable: true, get: () => tr('graphs.diagramSource', { path: docPath, line: d.line }) })
+  return annotate(model, g)
 }
 
 /**
@@ -62,14 +76,32 @@ export function modulesGraph(model: ProjectModel): Graph {
     const i = doc?.diagrams.findIndex((d) => graphKind(d.code) === 'flowchart') ?? -1
     if (doc && i >= 0) {
       const g = diagramGraph(model, p, i)
-      if (g) return { ...g, key: 'modules', title: 'Mapa de módulos del dominio' }
+      if (g) {
+        // not spread: that would freeze the diagram's lazy `source` in the current language
+        return Object.defineProperties(g, {
+          key: { value: 'modules', enumerable: true, writable: true, configurable: true },
+          title: { enumerable: true, configurable: true, get: () => tr('graphs.modules') },
+        })
+      }
     }
   }
   const list = components(model)
   const nodes: GNode[] = list.map((d) => ({ id: d.path, label: d.name.replace(/\.md$/, ''), sub: d.title, shape: 'box', docPath: d.path, color: '#8b5cf6' }))
   const edges: GEdge[] = []
   for (const a of list) for (const b of list) if (a !== b && a.links.includes(b.path)) edges.push({ id: `e${edges.length}`, source: a.path, target: b.path })
-  return { key: 'modules', title: 'Mapa de módulos del dominio', source: 'domain/ (enlaces entre documentos)', dir: 'LR', nodes, edges, groups: [] }
+  return {
+    key: 'modules',
+    get title() {
+      return tr('graphs.modules')
+    },
+    get source() {
+      return tr('graphs.modulesSource')
+    },
+    dir: 'LR',
+    nodes,
+    edges,
+    groups: [],
+  }
 }
 
 /** Traceability graph around one ID: the chain columns plus laterals, edges from the reference graph. */
@@ -108,5 +140,17 @@ export function traceGraph(model: ProjectModel, id: string, depth = 2): Graph | 
       edges.push({ id: `e${edges.length}`, source: s, target: d, dashed: isLateral || ra === rb })
     }
   }
-  return { key: `trace:${id}`, title: `Traza de ${id}`, source: `cadena F§ → DEC → BR/FR/NFR → ADR → BL → AC · profundidad ${depth}`, dir: 'LR', nodes, edges, groups: [] }
+  return {
+    key: `trace:${id}`,
+    get title() {
+      return tr('graphs.trace', { id })
+    },
+    get source() {
+      return tr('graphs.traceSource', { depth })
+    },
+    dir: 'LR',
+    nodes,
+    edges,
+    groups: [],
+  }
 }

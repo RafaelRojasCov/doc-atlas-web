@@ -1,4 +1,5 @@
 import type { DocFile } from '../core/types.ts'
+import { tr } from '../i18n/index.ts'
 import { idbDelete, idbGet, idbGetAll, idbPut } from './db.ts'
 import { githubEnabled } from './github/config.ts'
 import { forgetRepo, getStoredRepos } from './github/repos.ts'
@@ -45,15 +46,15 @@ export async function listProjects(): Promise<ProjectRef[]> {
   const saved = await savedFolders()
   const repos = githubEnabled ? (await getStoredRepos().catch(() => [])).filter((r) => r.remembered) : []
   return [
-    ...saved.map((s) => ({ name: s.name, path: 'Carpeta local', kind: 'handle' as const, root: s.root })),
-    ...[...memory.entries()].map(([name, m]) => ({ name, path: 'Carpeta local (solo esta pestaña)', kind: 'files' as const, root: m.root })),
+    ...saved.map((s) => ({ name: s.name, path: tr('source.localFolder'), kind: 'handle' as const, root: s.root })),
+    ...[...memory.entries()].map(([name, m]) => ({ name, path: tr('source.localFolderTab'), kind: 'files' as const, root: m.root })),
     ...repos.map((r) => ({
       name: r.fullName,
-      path: 'GitHub · ' + r.defaultBranch + (r.private ? ' · privado' : ''),
+      path: 'GitHub · ' + r.defaultBranch + (r.private ? tr('source.githubPrivate') : ''),
       kind: 'github' as const,
       root: r.fullName.split('/').slice(1).join('/') + '/docs',
     })),
-    { name: DEMO, path: 'Proyecto de ejemplo ficticio', kind: 'demo' as const, root: 'demo/docs' },
+    { name: DEMO, path: tr('source.demo'), kind: 'demo' as const, root: 'demo/docs' },
   ]
 }
 
@@ -78,9 +79,9 @@ async function loadLocalDocs(p: ProjectRef): Promise<DocFile[]> {
   }
   if (p.kind === 'files') return memory.get(p.name)?.files ?? []
   const saved = await savedFolder(p.name)
-  if (!saved) throw new Error('la carpeta ya no está registrada; vuelve a abrirla.')
+  if (!saved) throw new Error(tr('source.folderForgotten'))
   if ((await saved.handle.queryPermission({ mode: 'read' })) !== 'granted')
-    throw new Error('el navegador necesita tu permiso para volver a leer esta carpeta. Elígela otra vez en el selector de proyectos.')
+    throw new Error(tr('source.needsPermission'))
   return readTree(saved.handle)
 }
 
@@ -150,11 +151,11 @@ export async function pickDirectory(): Promise<ProjectRef | null> {
     return null
   }
   // opening the same folder again reuses its entry
-  for (const s of await savedFolders()) if (await s.handle.isSameEntry(handle)) return { name: s.name, path: 'Carpeta local', kind: 'handle', root: s.root }
+  for (const s of await savedFolders()) if (await s.handle.isSameEntry(handle)) return { name: s.name, path: tr('source.localFolder'), kind: 'handle', root: s.root }
   const name = await freeName(handle.name)
   const root = (await docsDir(handle)) ? `${handle.name}/docs` : handle.name
   await idbPut('folders', { name, root, handle } satisfies Saved)
-  return { name, path: 'Carpeta local', kind: 'handle', root }
+  return { name, path: tr('source.localFolder'), kind: 'handle', root }
 }
 
 /** Other browsers: `<input webkitdirectory>` file list → in-memory project. */
@@ -173,7 +174,7 @@ export async function addProjectFromFiles(files: FileList): Promise<ProjectRef |
   const name = await freeName(top)
   const root = strip.replace(/\/$/, '')
   memory.set(name, { files: out, root })
-  return { name, path: 'Carpeta local (solo esta pestaña)', kind: 'files', root }
+  return { name, path: tr('source.localFolderTab'), kind: 'files', root }
 }
 
 /** Open a folder: File System Access API when available, else the hidden <input webkitdirectory>. */

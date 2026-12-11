@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts'
 import { GITHUB_API } from './config'
 import { authDeps, getAccessToken, type AuthDeps } from './session'
 import type { TreeEntry } from './tree'
@@ -15,7 +16,7 @@ export type DocsKind = 'discovery' | 'docs' | 'none'
 export class GhHttpError extends Error {
   status: number
   constructor(status: number, message?: string) {
-    super(message ?? `GitHub respondió ${status}`)
+    super(message ?? tr('githubsource.httpStatus', { status }))
     this.name = 'GhHttpError'
     this.status = status
   }

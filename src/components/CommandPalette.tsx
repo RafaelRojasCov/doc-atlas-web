@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { BookOpen, FileText, Hash, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { familyOf } from '../core/ids.ts'
+import { useT } from '../i18n/react.tsx'
 import { useStore } from '../state/store.tsx'
 import { StatusBadge } from './chips.tsx'
 
@@ -12,6 +13,7 @@ type Item =
   | { kind: 'term'; key: string; label: string; sub: string }
 
 export function CommandPalette() {
+  const t = useT()
   const { paletteOpen, setPaletteOpen, model, go } = useStore()
   const [q, setQ] = useState('')
   const [sel, setSel] = useState(0)
@@ -58,8 +60,8 @@ export function CommandPalette() {
     if (it.kind === 'doc') go('doc', it.key)
     else if (it.kind === 'id') go('id', it.key)
     else {
-      const t = model?.glossary.get(it.key)
-      if (t) go('doc', t.docPath, { line: String(t.line) })
+      const term = model?.glossary.get(it.key)
+      if (term) go('doc', term.docPath, { line: String(term.line) })
     }
   }
 
@@ -94,13 +96,13 @@ export function CommandPalette() {
                   if (e.key === 'ArrowUp') (e.preventDefault(), setSel((s) => Math.max(0, s - 1)))
                   if (e.key === 'Enter' && results[sel]) choose(results[sel])
                 }}
-                placeholder="DEC-003, BR-RES, «parcela», glosario, documento…"
+                placeholder={t('palette.placeholder')}
                 className="h-12 flex-1 bg-transparent text-sm outline-none placeholder:text-zinc-400"
               />
               <kbd className="rounded border border-zinc-300 px-1.5 font-mono text-[0.65rem] text-zinc-400 dark:border-zinc-700">esc</kbd>
             </div>
             <div className="max-h-[56vh] overflow-y-auto p-1.5">
-              {results.length === 0 && <div className="p-6 text-center text-sm text-zinc-500">Sin resultados</div>}
+              {results.length === 0 && <div className="p-6 text-center text-sm text-zinc-500">{t('palette.empty')}</div>}
               {results.map((it, i) => {
                 const e = it.kind === 'id' ? model?.entities.get(it.key) : undefined
                 const color = it.kind === 'id' ? model?.families.get(familyOf(it.key))?.color : undefined

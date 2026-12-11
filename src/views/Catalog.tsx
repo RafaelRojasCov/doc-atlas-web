@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { StatusBadge } from '../components/chips.tsx'
 import { CHAIN, STATUS_META } from '../core/ids.ts'
 import type { Entity, EntityStatus } from '../core/types.ts'
+import { useT } from '../i18n/react.tsx'
 import { useStore } from '../state/store.tsx'
 import { Pill } from './Architecture.tsx'
 
@@ -10,6 +11,7 @@ const PAGE = 150
 
 /** One generic table for every ID family, filterable by family, status, short columns and text. */
 export function CatalogView() {
+  const t = useT()
   const { model, route, go } = useStore()
   const families = useMemo(() => {
     if (!model) return []
@@ -59,9 +61,9 @@ export function CatalogView() {
   return (
     <div className="mx-auto max-w-7xl px-10 py-10">
       <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-        <Table2 className="text-violet-500" /> Catálogo de IDs
+        <Table2 className="text-violet-500" /> {t('catalog.title')}
       </h1>
-      <p className="mt-1 text-sm text-zinc-500">Todas las entidades definidas en sus fuentes de verdad. Haz clic en una fila para ver su cadena.</p>
+      <p className="mt-1 text-sm text-zinc-500">{t('catalog.intro')}</p>
 
       <div className="mt-5 flex flex-wrap gap-1.5">
         {families.map(({ f, n }) => (
@@ -87,14 +89,14 @@ export function CatalogView() {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder={`Filtrar ${label?.toLowerCase() ?? ''}…`}
+            placeholder={t('catalog.filter', { label: label?.toLowerCase() ?? '' })}
             className="w-72 rounded-lg border border-zinc-200 bg-white py-1.5 pl-8 pr-3 text-sm outline-none focus:border-violet-400 dark:border-zinc-800 dark:bg-zinc-900"
           />
         </div>
         {statuses.length > 1 && (
           <>
             <Pill active={!status} onClick={() => setStatus(null)}>
-              Todos
+              {t('catalog.allStatuses')}
             </Pill>
             {statuses.map(([s, n]) => (
               <Pill key={s} active={status === s} onClick={() => setStatus(status === s ? null : s)}>
@@ -110,7 +112,7 @@ export function CatalogView() {
             onChange={(e) => setFacet((f) => ({ ...f, [k]: e.target.value }))}
             className="rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-xs dark:border-zinc-800 dark:bg-zinc-900"
           >
-            <option value="">{k}: todos</option>
+            <option value="">{t('catalog.facetAll', { k })}</option>
             {[...vals.entries()]
               .sort((a, b) => b[1] - a[1])
               .map(([v, n]) => (
@@ -120,7 +122,7 @@ export function CatalogView() {
               ))}
           </select>
         ))}
-        <span className="ml-auto text-xs text-zinc-500">{filtered.length} filas</span>
+        <span className="ml-auto text-xs text-zinc-500">{t('catalog.rows', { n: filtered.length })}</span>
       </div>
 
       <div className="mt-3 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800">
@@ -128,14 +130,14 @@ export function CatalogView() {
           <thead className="bg-zinc-100 text-[0.68rem] uppercase tracking-wider text-zinc-500 dark:bg-zinc-900">
             <tr>
               <th className="px-3 py-2">ID</th>
-              <th className="px-3 py-2">Descripción</th>
+              <th className="px-3 py-2">{t('catalog.colDescription')}</th>
               {facets.map(([k]) => (
                 <th key={k} className="px-3 py-2">
                   {k}
                 </th>
               ))}
-              <th className="px-3 py-2">Estado</th>
-              <th className="px-3 py-2 text-right">Vínculos</th>
+              <th className="px-3 py-2">{t('catalog.colStatus')}</th>
+              <th className="px-3 py-2 text-right">{t('catalog.colLinks')}</th>
             </tr>
           </thead>
           <tbody>
@@ -146,7 +148,7 @@ export function CatalogView() {
         </table>
         {filtered.length > limit && (
           <button onClick={() => setLimit((l) => l + PAGE)} className="w-full border-t border-zinc-200 py-2 text-sm text-violet-500 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900">
-            Mostrar más ({filtered.length - limit})
+            {t('catalog.showMore', { n: filtered.length - limit })}
           </button>
         )}
       </div>
@@ -155,8 +157,9 @@ export function CatalogView() {
 }
 
 function Row({ e, facets, links, color, onClick }: { e: Entity; facets: string[]; links: number; color?: string; onClick: () => void }) {
+  const t = useT()
   return (
-    <tr onClick={onClick} data-ref-doc={e.definedIn ?? undefined} data-line={e.line} data-line-end={e.line} data-ref-label="definición del ID" data-ref-id={e.id} className={`cursor-pointer border-t border-zinc-200 hover:bg-violet-500/5 dark:border-zinc-800/80 ${e.status === 'superseded' ? 'opacity-50' : ''}`}>
+    <tr onClick={onClick} data-ref-doc={e.definedIn ?? undefined} data-line={e.line} data-line-end={e.line} data-ref-label={t('catalog.idDefRef')} data-ref-id={e.id} className={`cursor-pointer border-t border-zinc-200 hover:bg-violet-500/5 dark:border-zinc-800/80 ${e.status === 'superseded' ? 'opacity-50' : ''}`}>
       <td className="whitespace-nowrap px-3 py-2 align-top font-mono font-semibold" style={{ color }}>
         {e.id}
       </td>

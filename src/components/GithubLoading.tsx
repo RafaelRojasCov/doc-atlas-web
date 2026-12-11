@@ -1,5 +1,6 @@
 import { GitBranch, Loader2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
+import { useT } from '../i18n/react.tsx'
 
 /**
  * `signing-in`: finishing the sign-in GitHub sent us back from · `to-install`: leaving for GitHub to install the App.
@@ -7,18 +8,16 @@ import { AnimatePresence, motion } from 'motion/react'
  */
 export type GithubLoadingPhase = 'opening' | 'signing-in' | 'to-install' | 'done'
 
-const TEXT: Record<GithubLoadingPhase, { title: string; detail: string }> = {
-  opening: { title: 'Abriendo GitHub…', detail: 'Un momento.' },
-  'signing-in': { title: 'Conectando con GitHub…', detail: 'Verificando tu cuenta.' },
-  'to-install': {
-    title: 'Falta elegir tus repos',
-    detail: 'Te llevamos a GitHub para instalar la App y elegir qué repos puede leer.',
-  },
-  done: { title: 'Listo', detail: 'Ya puedes cerrar esta ventana y volver a Doc Atlas.' },
+const KEY: Record<GithubLoadingPhase, string> = {
+  opening: 'github.loading.opening',
+  'signing-in': 'github.loading.signingIn',
+  'to-install': 'github.loading.toInstall',
+  done: 'github.loading.done',
 }
 
 /** Full-screen wait between GitHub's authorization and what comes next (the app, or installing the App). */
 export function GithubLoading({ phase }: { phase: GithubLoadingPhase | null }) {
+  const t = useT()
   return (
     <AnimatePresence>
       {phase && (
@@ -39,8 +38,8 @@ export function GithubLoading({ phase }: { phase: GithubLoadingPhase | null }) {
               )}
             </div>
             <motion.div key={phase} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="mt-4">
-              <p className="text-base font-semibold text-zinc-900 dark:text-zinc-100">{TEXT[phase].title}</p>
-              <p className="mt-1 text-sm text-zinc-500">{TEXT[phase].detail}</p>
+              <p className="text-base font-semibold text-zinc-900 dark:text-zinc-100">{t(`${KEY[phase]}.title`)}</p>
+              <p className="mt-1 text-sm text-zinc-500">{t(`${KEY[phase]}.detail`)}</p>
             </motion.div>
           </div>
         </motion.div>

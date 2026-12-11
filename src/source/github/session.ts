@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts'
 import { idbDelete, idbGet, idbPut } from '../db'
 import { GITHUB_AUTH_URL } from './config'
 
@@ -24,14 +25,14 @@ export interface TokenResponse {
 
 export class NotSignedInError extends Error {
   constructor() {
-    super('No hay sesión de GitHub')
+    super(tr('githubsource.notSignedIn'))
     this.name = 'NotSignedInError'
   }
 }
 
 export class SessionExpiredError extends Error {
   constructor() {
-    super('La sesión de GitHub caducó')
+    super(tr('githubsource.sessionExpired'))
     this.name = 'SessionExpiredError'
   }
 }
@@ -106,14 +107,14 @@ async function postToken(path: string, body: unknown): Promise<TokenResponse> {
     try {
       return (await res.json()) as TokenResponse
     } catch {
-      throw new TransientAuthError('El servicio de acceso devolvió una respuesta ilegible')
+      throw new TransientAuthError(tr('githubsource.authUnreadable'))
     }
   }
   if (res.status === 400) {
     const data = (await res.json().catch(() => ({}))) as { error?: string; error_description?: string }
-    throw new RefreshRejectedError(data.error_description ?? data.error ?? 'Solicitud rechazada')
+    throw new RefreshRejectedError(data.error_description ?? data.error ?? tr('githubsource.authRejected'))
   }
-  throw new TransientAuthError(`El servicio de acceso respondió ${res.status}`)
+  throw new TransientAuthError(tr('githubsource.authStatus', { status: res.status }))
 }
 
 export const exchangeCode = (code: string, verifier: string, redirectUri: string): Promise<TokenResponse> =>

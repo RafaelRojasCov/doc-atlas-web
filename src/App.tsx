@@ -5,6 +5,7 @@ import { HoverLayer } from './components/chips.tsx'
 import { CommandPalette } from './components/CommandPalette.tsx'
 import { RefMenu } from './components/RefMenu.tsx'
 import { Sidebar } from './components/Sidebar.tsx'
+import { useT } from './i18n/react.tsx'
 import { useGithub } from './state/github.tsx'
 import { useStore } from './state/store.tsx'
 import { ArchitectureView } from './views/Architecture.tsx'
@@ -20,6 +21,7 @@ import { Welcome } from './views/Welcome.tsx'
 export default function App() {
   const { model, error, notice, route, setPaletteOpen, projects } = useStore()
   const gh = useGithub()
+  const t = useT()
   const offerSignIn = gh.enabled && !gh.user && projects.find((p) => p.name === route.project)?.kind === 'github'
 
   useEffect(() => {
@@ -40,14 +42,14 @@ export default function App() {
       <div className="m-10 flex items-start gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-300">
         <TriangleAlert size={18} className="shrink-0" />
         <div>
-          No se pudo cargar el proyecto: {error}
+          {t('app.loadFailed', { error })}
           {offerSignIn && (
             <button
               onClick={gh.login}
               disabled={gh.busy}
               className="mt-2 flex items-center gap-1.5 rounded-md bg-violet-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-violet-500 disabled:opacity-60"
             >
-              <GitBranch size={13} /> Entrar con GitHub
+              <GitBranch size={13} /> {t('app.signIn')}
             </button>
           )}
         </div>
@@ -56,7 +58,7 @@ export default function App() {
   else if (!model)
     body = (
       <div className="flex h-full min-h-[60vh] items-center justify-center gap-2 text-sm text-zinc-500">
-        <Loader2 className="animate-spin" size={16} /> Indexando documentación…
+        <Loader2 className="animate-spin" size={16} /> {t('app.indexing')}
       </div>
     )
   else {

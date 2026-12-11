@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { GitBranch, Loader2, Lock, Search, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useT } from '../i18n/react.tsx'
 import { github } from '../source/github/api.ts'
 import { INSTALLATIONS_URL, SETUP_URL } from '../source/github/config.ts'
 import type { PopupMode } from '../source/github/popup.ts'
@@ -26,12 +27,14 @@ export function GithubRepoPicker({ open, ...props }: Props & { open: boolean }) 
 
 /** Mounted only while open, so every opening starts fresh. */
 function PickerDialog({ onClose, onGithub, version }: Props) {
+  const t = useT()
   const { refreshProjects, goProject } = useStore()
   const [repos, setRepos] = useState<StoredRepo[]>([])
   const [query, setQuery] = useState('')
   const [listing, setListing] = useState(true)
   const [pending, setPending] = useState(0)
-  const [error, setError] = useState<string | null>(null)
+  // a message key (translated when drawn, so it follows a language switch) or text that came ready-made
+  const [error, setError] = useState<{ key: string } | { text: string } | null>(null)
   // the App is installed nowhere: nothing to list until repos are chosen on GitHub
   const [notInstalled, setNotInstalled] = useState(false)
   // set when a repo is chosen: background work stops writing before the choice is stored
@@ -62,7 +65,7 @@ function PickerDialog({ onClose, onGithub, version }: Props) {
       }
       await Promise.all(Array.from({ length: CONCURRENCY }, worker))
       if (failure && !cancelled())
-        setError(failure instanceof SessionExpiredError ? failure.message : 'No se pudo comprobar la documentación de algunos repos.')
+        setError(failure instanceof SessionExpiredError ? { text: failure.message } : { key: 'github.picker.detectFailed' })
     }
 
     void (async () => {
@@ -88,7 +91,7 @@ function PickerDialog({ onClose, onGithub, version }: Props) {
       } catch (e) {
         if (cancelled()) return
         setListing(false)
-        setError(e instanceof SessionExpiredError ? e.message : 'No se pudo leer la lista de repos de GitHub.')
+        setError(e instanceof SessionExpiredError ? { text: e.message } : { key: 'github.picker.listFailed' })
       }
     })()
 
@@ -114,7 +117,7 @@ function PickerDialog({ onClose, onGithub, version }: Props) {
       onClose()
       goProject(r.fullName)
     } catch {
-      setError('No se pudo abrir el repo.')
+      setError({ key: 'github.picker.openFailed' })
     }
   }
 
@@ -137,9 +140,9 @@ function PickerDialog({ onClose, onGithub, version }: Props) {
         <div className="flex items-center gap-2 p-5 pb-3">
           <GitBranch size={20} className="text-violet-500" />
           <h2 id="gh-picker-title" className="text-base font-semibold">
-            Abrir repo de GitHub
+            {t('github.picker.title')}
           </h2>
-          <button title="Cerrar" onClick={onClose} className="ml-auto rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200">
+          <button title={t('github.picker.close')} onClick={onClose} className="ml-auto rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200">
             <X size={16} />
           </button>
         </div>
@@ -150,19 +153,19 @@ function PickerDialog({ onClose, onGithub, version }: Props) {
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar por nombre o descripción"
+              placeholder={t('github.picker.search')}
               className="flex-1 bg-transparent outline-none placeholder:text-zinc-400"
             />
           </label>
           <div className="mt-2 flex min-h-5 items-center gap-1.5 text-xs text-zinc-500">
             {searching && (
               <>
-                <Loader2 size={12} className="animate-spin" /> Buscando documentación…
+                <Loader2 size={12} className="animate-spin" /> {t('github.picker.searching')}
               </>
             )}
             {error && (
               <span className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
-                <TriangleAlert size={12} /> {error}
+                <TriangleAlert size={12} /> {'key' in error ? t(error.key) : error.text}
               </span>
             )}
           </div>
@@ -176,7 +179,7 @@ function PickerDialog({ onClose, onGithub, version }: Props) {
             >
               <span className="flex items-center gap-1.5 text-sm">
                 <span className="truncate font-medium">{r.fullName}</span>
-                {r.private && <Lock size={12} className="shrink-0 text-zinc-400" aria-label="privado" />}
+                {r.private && <Lock size={12} className="shrink-0 text-zinc-400" aria-label={t('github.picker.private')} />}
                 {r.detection?.kind === 'discovery' && (
                   <span className="shrink-0 rounded-full bg-violet-500/10 px-1.5 py-px text-[0.62rem] font-semibold text-violet-600 ring-1 ring-violet-500/20 dark:text-violet-300">
                     Discovery
@@ -189,9 +192,9 @@ function PickerDialog({ onClose, onGithub, version }: Props) {
           {notInstalled && !searching && (
             <div className="flex flex-col items-center gap-3 px-2.5 py-6 text-center text-sm text-zinc-500">
               <p>
-                La App todavía no puede leer ningún repo.
+                {t('github.picker.notInstalled1')}
                 <br />
-                Instálala en GitHub y elige qué repos puede leer.
+                {t('github.picker.notInstalled2')}
               </p>
               <a
                 href={SETUP_URL}
@@ -200,13 +203,13 @@ function PickerDialog({ onClose, onGithub, version }: Props) {
                 }}
                 className="flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-500"
               >
-                <GitBranch size={16} /> Elegir repos en GitHub
+                <GitBranch size={16} /> {t('github.picker.chooseRepos')}
               </a>
             </div>
           )}
           {!notInstalled && !shown.length && !searching && (
             <div className="px-2.5 py-6 text-center text-sm text-zinc-500">
-              {query.trim() ? 'Ningún repo coincide con la búsqueda.' : 'Ningún repo con una carpeta docs/ todavía.'}
+              {query.trim() ? t('github.picker.noMatch') : t('github.picker.noDocs')}
             </div>
           )}
         </div>
@@ -220,9 +223,9 @@ function PickerDialog({ onClose, onGithub, version }: Props) {
             }}
             className="text-violet-500 underline"
           >
-            ¿Falta un repo?
+            {t('github.picker.missing')}
           </a>
-          <span className="text-zinc-500"> Elige qué repos puede leer la App en GitHub.</span>
+          <span className="text-zinc-500">{t('github.picker.missingHint')}</span>
         </div>
       </motion.div>
     </motion.div>

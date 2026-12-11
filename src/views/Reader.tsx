@@ -3,9 +3,12 @@ import { ArrowLeft, ArrowRight, Compass, Database, FileQuestion, ListTree, Quote
 import { useEffect, useMemo, useRef } from 'react'
 import { InlineMd, Markdown } from '../components/Markdown.tsx'
 import { FOLDER_LABEL, headerLine } from '../core/queries.ts'
+import { useT, useTn } from '../i18n/react.tsx'
 import { useStore } from '../state/store.tsx'
 
 export function ReaderView() {
+  const t = useT()
+  const tn = useTn()
   const { model, route, go, sequence, markVisited } = useStore()
   const doc = model?.docs.get(route.arg)
   const article = useRef<HTMLDivElement>(null)
@@ -55,7 +58,7 @@ export function ReaderView() {
   if (!doc)
     return (
       <div className="m-10 flex items-center gap-2 text-zinc-500">
-        <FileQuestion size={18} /> No existe el documento {route.arg}
+        <FileQuestion size={18} /> {t('reader.notFound', { path: route.arg })}
       </div>
     )
 
@@ -76,7 +79,7 @@ export function ReaderView() {
             <Compass size={16} className="shrink-0 text-violet-500" />
             <div className="min-w-0 flex-1">
               <div className="text-[0.68rem] font-semibold uppercase tracking-wider text-violet-500">
-                Ruta guiada · paso {step.n} de {Math.max(...sequence.map((s) => s.step.n))} · doc {tourPos + 1}/{sequence.length}
+                {t('reader.guided', { n: step.n, total: Math.max(...sequence.map((s) => s.step.n)), pos: tourPos + 1, len: sequence.length })}
               </div>
               <div className="truncate text-sm">
                 <b>{step.title}.</b> <span className="text-zinc-500">{step.why}</span>
@@ -84,10 +87,10 @@ export function ReaderView() {
             </div>
             <div className="flex shrink-0 gap-1">
               <TourBtn disabled={!prev} onClick={() => prev && go('doc', prev.path)} title={prev?.path}>
-                <ArrowLeft size={14} /> Anterior
+                <ArrowLeft size={14} /> {t('reader.prev')}
               </TourBtn>
               <TourBtn primary disabled={!next} onClick={() => next && go('doc', next.path)} title={next?.path}>
-                Siguiente <ArrowRight size={14} />
+                {t('reader.next')} <ArrowRight size={14} />
               </TourBtn>
             </div>
           </motion.div>
@@ -98,25 +101,25 @@ export function ReaderView() {
             <span>{FOLDER_LABEL[doc.folder] ?? doc.folder}</span>
             <span>/</span>
             <span className="font-mono">{doc.name}</span>
-            {doc.isArchive && <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-500">histórico — no es referencia vigente</span>}
+            {doc.isArchive && <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-500">{t('reader.archived')}</span>}
           </div>
 
           {(doc.header.sourceOf || doc.header.status || doc.header.refs) && (
             <div className="mb-6 grid gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-[0.82rem] dark:border-zinc-800 dark:bg-zinc-900/50">
               {doc.header.sourceOf && (
-                <HeaderLine icon={<Database size={13} />} label="Fuente de verdad de" line={headerLine(doc.text, /fuente de verdad/i)}>
+                <HeaderLine icon={<Database size={13} />} label={t('reader.sourceOf')} line={headerLine(doc.text, /fuente de verdad/i)}>
                   <InlineMd text={doc.header.sourceOf} model={model} docPath={doc.path} />
                 </HeaderLine>
               )}
               {doc.header.status && (
-                <HeaderLine icon={<Workflow size={13} />} label="Estado" line={headerLine(doc.text, /^>\s*\**estado/i)}>
+                <HeaderLine icon={<Workflow size={13} />} label={t('reader.status')} line={headerLine(doc.text, /^>\s*\**estado/i)}>
                   <span className="line-clamp-3 hover:line-clamp-none">
                     <InlineMd text={doc.header.status} model={model} docPath={doc.path} />
                   </span>
                 </HeaderLine>
               )}
               {doc.header.refs && (
-                <HeaderLine icon={<Quote size={13} />} label="Referencias" line={headerLine(doc.text, /^>\s*\**referencias/i)}>
+                <HeaderLine icon={<Quote size={13} />} label={t('reader.refs')} line={headerLine(doc.text, /^>\s*\**referencias/i)}>
                   <span className="leading-7">
                     <InlineMd text={doc.header.refs} model={model} docPath={doc.path} />
                   </span>
@@ -134,7 +137,7 @@ export function ReaderView() {
       {toc.length > 2 && (
         <aside className="sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-l border-zinc-200 px-4 py-8 xl:block dark:border-zinc-800/80">
           <div className="mb-2 flex items-center gap-1.5 text-[0.65rem] font-semibold uppercase tracking-wider text-zinc-400">
-            <ListTree size={12} /> En este documento
+            <ListTree size={12} /> {t('reader.onThisDoc')}
           </div>
           {toc.map((h) => (
             <a
@@ -150,7 +153,7 @@ export function ReaderView() {
               {h.text}
             </a>
           ))}
-          {doc.diagrams.length > 0 && <div className="mt-4 text-[0.7rem] text-zinc-500">{doc.diagrams.length} diagrama(s)</div>}
+          {doc.diagrams.length > 0 && <div className="mt-4 text-[0.7rem] text-zinc-500">{tn('reader.diagrams', doc.diagrams.length)}</div>}
         </aside>
       )}
     </div>
@@ -172,8 +175,9 @@ function stripHeader(text: string) {
 }
 
 function HeaderLine({ icon, label, line, children }: { icon: React.ReactNode; label: string; line?: number; children: React.ReactNode }) {
+  const t = useT()
   return (
-    <div className="flex gap-3" data-line={line} data-line-end={line} data-ref-label="cabecera del documento">
+    <div className="flex gap-3" data-line={line} data-line-end={line} data-ref-label={t('reader.headerRef')}>
       <div className="flex w-40 shrink-0 items-center gap-1.5 self-start pt-0.5 text-[0.7rem] font-semibold uppercase tracking-wide text-zinc-400">
         {icon} {label}
       </div>

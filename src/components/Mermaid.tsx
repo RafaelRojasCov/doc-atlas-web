@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom'
 import { docForLabel } from '../core/queries.ts'
 import { scanIds } from '../core/indexer.ts'
 import { repairMermaid } from '../core/mermaidFix.ts'
+import { tr } from '../i18n/index.ts'
+import { useT } from '../i18n/react.tsx'
 import { useStore } from '../state/store.tsx'
 
 let mermaidPromise: Promise<typeof import('mermaid').default> | null = null
@@ -51,6 +53,7 @@ function renderSvg(code: string, theme: 'dark' | 'light'): Promise<{ svg: string
 
 /** Lazily rendered Mermaid diagram with zoom/pan and clickable IDs/components. */
 export function MermaidBlock({ code, title, height = 640 }: { code: string; title?: string; height?: number }) {
+  const t = useT()
   const { theme } = useStore()
   const host = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
@@ -85,15 +88,15 @@ export function MermaidBlock({ code, title, height = 640 }: { code: string; titl
         <span className="font-medium uppercase tracking-wide text-violet-500">mermaid</span>
         {title && <span className="truncate">{title}</span>}
         {repaired && (
-          <span title={`El diagrama tiene un error de sintaxis en el documento y se dibujó con una corrección automática.\n${repaired}`} className="flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-500">
-            <TriangleAlert size={11} /> sintaxis corregida
+          <span title={t('mermaid.repairedTitle', { error: repaired })} className="flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-500">
+            <TriangleAlert size={11} /> {t('mermaid.repaired')}
           </span>
         )}
         <div className="ml-auto flex items-center gap-1">
-          <IconBtn title="Ver código" onClick={() => setShowCode((v) => !v)} active={showCode}>
+          <IconBtn title={t('mermaid.viewCode')} onClick={() => setShowCode((v) => !v)} active={showCode}>
             <Code2 size={14} />
           </IconBtn>
-          <IconBtn title="Pantalla completa" onClick={() => setFull(true)}>
+          <IconBtn title={t('mermaid.fullscreen')} onClick={() => setFull(true)}>
             <Maximize2 size={14} />
           </IconBtn>
         </div>
@@ -101,14 +104,14 @@ export function MermaidBlock({ code, title, height = 640 }: { code: string; titl
       {showCode && <pre className="max-h-72 overflow-auto bg-zinc-950 p-3 font-mono text-xs text-zinc-300">{code}</pre>}
       {err ? (
         <div className="p-4 text-sm text-rose-400">
-          No se pudo renderizar el diagrama: <span className="font-mono text-xs">{err.split('\n')[0]}</span>
+          {t('mermaid.renderFailed')} <span className="font-mono text-xs">{err.split('\n')[0]}</span>
           <pre className="mt-2 max-h-60 overflow-auto rounded bg-zinc-950 p-2 font-mono text-xs text-zinc-400">{code}</pre>
         </div>
       ) : svg ? (
         <ZoomPan svg={svg} height={height} />
       ) : (
         <div className="flex animate-pulse items-center justify-center text-xs text-zinc-500" style={{ height: 160 }}>
-          Dibujando diagrama…
+          {t('mermaid.drawing')}
         </div>
       )}
       {full && svg &&
@@ -122,7 +125,7 @@ export function MermaidBlock({ code, title, height = 640 }: { code: string; titl
             >
               <div className="mb-3 flex items-center text-sm text-zinc-300">
                 <span className="truncate">{title}</span>
-                <button className="ml-auto rounded-lg p-1.5 hover:bg-zinc-800" onClick={() => setFull(false)} title="Cerrar (Esc)">
+                <button className="ml-auto rounded-lg p-1.5 hover:bg-zinc-800" onClick={() => setFull(false)} title={t('mermaid.closeEsc')}>
                   <X size={18} />
                 </button>
               </div>
@@ -150,6 +153,7 @@ function IconBtn({ children, onClick, title, active }: { children: ReactNode; on
 }
 
 function ZoomPan({ svg, height, fit = true, onEscape }: { svg: string; height: number | string; fit?: boolean; onEscape?: () => void }) {
+  const tt = useT()
   const { model, go } = useStore()
   // inline: adapt the box height to the diagram's aspect ratio (capped by `height`)
   const [autoH, setAutoH] = useState<number | null>(null)
@@ -248,18 +252,18 @@ function ZoomPan({ svg, height, fit = true, onEscape }: { svg: string; height: n
     >
       <div ref={inner} style={{ transform: `translate(${t.x}px, ${t.y}px) scale(${t.k})`, transformOrigin: '0 0' }} className="absolute left-0 top-0" />
       <div className="absolute bottom-2 right-2 flex items-center gap-0.5 rounded-lg border border-zinc-200 bg-white/90 p-0.5 text-zinc-600 shadow-sm dark:border-zinc-700 dark:bg-zinc-900/90 dark:text-zinc-300">
-        <IconBtn title="Alejar" onClick={() => zoom(1 / 1.25)}>
+        <IconBtn title={tt('mermaid.zoomOut')} onClick={() => zoom(1 / 1.25)}>
           <Minus size={14} />
         </IconBtn>
         <span className="w-10 text-center font-mono text-[0.68rem]">{Math.round(t.k * 100)}%</span>
-        <IconBtn title="Acercar" onClick={() => zoom(1.25)}>
+        <IconBtn title={tt('mermaid.zoomIn')} onClick={() => zoom(1.25)}>
           <Plus size={14} />
         </IconBtn>
-        <IconBtn title="Ajustar (doble clic)" onClick={fitView}>
+        <IconBtn title={tt('mermaid.fit')} onClick={fitView}>
           <RotateCcw size={14} />
         </IconBtn>
       </div>
-      <div className="pointer-events-none absolute bottom-2 left-3 text-[0.65rem] text-zinc-400">Arrastra para mover · ⌘/Ctrl + rueda para zoom</div>
+      <div className="pointer-events-none absolute bottom-2 left-3 text-[0.65rem] text-zinc-400">{tt('mermaid.hint')}</div>
     </div>
   )
 }
@@ -281,7 +285,7 @@ function decorate(el: HTMLElement, model: NonNullable<ReturnType<typeof useStore
       else go('id', ids[0])
     })
     const t = document.createElementNS('http://www.w3.org/2000/svg', 'title')
-    t.textContent = doc && !ids.length ? `Abrir componente ${doc.name.replace(/\.md$/, '')}` : `Ver traza de ${ids[0]}`
+    t.textContent = doc && !ids.length ? tr('mermaid.openComponent', { name: doc.name.replace(/\.md$/, '') }) : tr('mermaid.viewTrace', { id: ids[0] })
     g.prepend(t)
   })
 }

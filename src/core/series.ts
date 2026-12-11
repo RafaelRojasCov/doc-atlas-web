@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts'
 import { FOLDER_LABEL, FOLDER_ORDER } from './queries.ts'
 import type { Doc, ProjectModel } from './types.ts'
 
@@ -36,53 +37,50 @@ export interface Act {
   chapters: Chapter[]
 }
 
-const ACTS: { title: string; why: string; match: (string | RegExp)[] }[] = [
-  { title: 'El mapa', why: 'Dónde está cada cosa, qué significa cada prefijo de ID y cómo se encadenan.', match: ['README.md'] },
-  {
-    title: 'El origen',
-    why: 'Qué se construye, para quién y qué entra en la primera versión.',
-    match: ['product/PROJECT_FOUNDATION.md', 'product/PRD.md', 'product/MVP_SCOPE.md', /^product\/(VISION|SCOPE|FOUNDATION)/i],
-  },
-  { title: 'Las decisiones', why: 'Las preguntas que se respondieron y las que siguen abiertas.', match: [/^product\/DECISION/i, /^product\/.*DECISION/i] },
-  { title: 'El lenguaje y las reglas', why: 'Los nombres canónicos y las reglas que gobiernan el comportamiento.', match: [/^product\/GLOSSARY/i, /^product\/BUSINESS_RULES/i] },
-  {
-    title: 'Lo que debe hacer',
-    why: 'Requisitos funcionales y no funcionales, riesgos y supuestos.',
-    match: [/^product\/FUNCTIONAL/i, /^product\/NON_FUNCTIONAL/i, /^product\//],
-  },
-  {
-    title: 'El modelo mental',
-    why: 'Contenedores, módulos y servicios externos: la forma del sistema.',
-    match: ['architecture/OVERVIEW.md', 'architecture/C4_CONTEXT.md', 'architecture/C4_CONTAINERS.md', /^architecture\//],
-  },
-  { title: 'Las decisiones técnicas', why: 'Cada ADR: el contexto, la opción elegida y lo que cuesta.', match: ['adr/README.md', /^adr\//] },
-  { title: 'El dominio', why: 'El mapa de módulos y, para cada uno, su estado, comandos y eventos.', match: ['domain/README.md', 'domain/MODULES.md', /^domain\//] },
-  { title: 'Datos y contratos', why: 'Lo que se guarda y lo que se intercambia.', match: [/^database\//, /^persistence\//, /^api\//] },
-  { title: 'La seguridad', why: 'Amenazas, controles y privacidad.', match: [/^security\//] },
-  { title: 'Cómo se verifica', why: 'Criterios de aceptación y estrategia de pruebas.', match: [/^testing\//] },
-  { title: 'El plan', why: 'Fases, backlog y lo que viene después.', match: [/^roadmap\//] },
-  { title: 'La operación', why: 'Runbooks y revisiones.', match: [/^runbooks\//, /^reviews\//] },
+/** `key` names the `series.act.<key>.title|why` catalog entries, so the text follows the current language. */
+const ACTS: { key: string; match: (string | RegExp)[] }[] = [
+  { key: 'map', match: ['README.md'] },
+  { key: 'origin', match: ['product/PROJECT_FOUNDATION.md', 'product/PRD.md', 'product/MVP_SCOPE.md', /^product\/(VISION|SCOPE|FOUNDATION)/i] },
+  { key: 'decisions', match: [/^product\/DECISION/i, /^product\/.*DECISION/i] },
+  { key: 'language', match: [/^product\/GLOSSARY/i, /^product\/BUSINESS_RULES/i] },
+  { key: 'requirements', match: [/^product\/FUNCTIONAL/i, /^product\/NON_FUNCTIONAL/i, /^product\//] },
+  { key: 'model', match: ['architecture/OVERVIEW.md', 'architecture/C4_CONTEXT.md', 'architecture/C4_CONTAINERS.md', /^architecture\//] },
+  { key: 'adr', match: ['adr/README.md', /^adr\//] },
+  { key: 'domain', match: ['domain/README.md', 'domain/MODULES.md', /^domain\//] },
+  { key: 'data', match: [/^database\//, /^persistence\//, /^api\//] },
+  { key: 'security', match: [/^security\//] },
+  { key: 'testing', match: [/^testing\//] },
+  { key: 'plan', match: [/^roadmap\//] },
+  { key: 'ops', match: [/^runbooks\//, /^reviews\//] },
 ]
+
+interface RawAct {
+  title: () => string
+  why: () => string
+  docs: Doc[]
+  /** folder of an act made of leftover documents (not one of ACTS) */
+  rest?: string
+}
 
 export function buildSeries(model: ProjectModel): Act[] {
   const docs = [...model.docs.values()].filter((d) => !d.isArchive)
   const used = new Set<string>()
   const byPath = (a: Doc, b: Doc) => Number(!/README/i.test(a.name)) - Number(!/README/i.test(b.name)) || a.path.localeCompare(b.path, undefined, { numeric: true })
-  const acts: { title: string; why: string; docs: Doc[] }[] = ACTS.map((spec) => {
+  const acts: RawAct[] = ACTS.map((spec) => {
     const picked: Doc[] = []
     for (const m of spec.match) {
       const hits = typeof m === 'string' ? docs.filter((d) => d.path === m) : docs.filter((d) => m.test(d.path)).sort(byPath)
       for (const d of hits) if (!used.has(d.path)) used.add(d.path), picked.push(d)
     }
-    return { title: spec.title, why: spec.why, docs: picked }
+    return { title: () => tr(`series.act.${spec.key}.title`), why: () => tr(`series.act.${spec.key}.why`), docs: picked }
   })
   // anything else, grouped by folder, after the main acts
   const rest = docs.filter((d) => !used.has(d.path)).sort((a, b) => FOLDER_ORDER(a.folder) - FOLDER_ORDER(b.folder) || byPath(a, b))
   for (const d of rest) {
-    const title = d.folder ? (FOLDER_LABEL[d.folder] ?? d.folder) : 'Otros documentos'
+    const title = () => (d.folder ? (FOLDER_LABEL[d.folder] ?? d.folder) : tr('series.otherDocs'))
     const last = acts[acts.length - 1]
-    if (last.title === title && !ACTS.some((a) => a.title === title)) last.docs.push(d)
-    else acts.push({ title, why: 'Documentos complementarios.', docs: [d] })
+    if (last.rest === d.folder) last.docs.push(d)
+    else acts.push({ title, why: () => tr('series.complementary'), docs: [d], rest: d.folder })
   }
 
   const defines = new Map<string, number>()
@@ -92,7 +90,17 @@ export function buildSeries(model: ProjectModel): Act[] {
   return acts
     .filter((a) => a.docs.length)
     .map((a, i) => {
-      const act: Act = { n: i + 1, title: a.title, why: a.why, chapters: [] }
+      const act: Act = {
+        n: i + 1,
+        // read lazily: the series is built once per model but must follow the current language
+        get title() {
+          return a.title()
+        },
+        get why() {
+          return a.why()
+        },
+        chapters: [],
+      }
       act.chapters = a.docs.map((doc) => ({ index: index++, act, doc, scenes: scenesOf(doc), defines: defines.get(doc.path) ?? 0 }))
       return act
     })
@@ -127,7 +135,7 @@ function scenesOf(doc: Doc): Scene[] {
   return scenes
 }
 
-/** 0-based lines of the top blockquote header (Fuente de verdad / Estado / Referencias). */
+/** 0-based lines of the top blockquote header (Fuente de verdad / Estado / Referencias, or Source of truth / Status / References). */
 function headerBlock(lines: string[]): number[] {
   let i = 0
   while (i < lines.length && i < 6 && !lines[i].startsWith('>')) i++
@@ -135,7 +143,7 @@ function headerBlock(lines: string[]): number[] {
   const start = i
   while (i < lines.length && lines[i].startsWith('>')) i++
   const block = lines.slice(start, i).join(' ')
-  return /fuente de verdad|estado|referencias/i.test(block) ? Array.from({ length: i - start }, (_, k) => start + k) : []
+  return /fuente de verdad|source of truth|estado|status|referencias|references/i.test(block) ? Array.from({ length: i - start }, (_, k) => start + k) : []
 }
 
 /** Seconds a scene stays on screen in autoplay: ~220 words per minute plus time for each diagram. */

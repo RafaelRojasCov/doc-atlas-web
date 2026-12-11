@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setLang } from '../../i18n/index.ts'
 import { codeChallenge, randomString } from './pkce'
 import { authorizeUrl, OAUTH_KEY, takeOAuthReturn } from './oauth'
 
@@ -43,6 +44,9 @@ describe('authorizeUrl', () => {
 })
 
 describe('takeOAuthReturn', () => {
+  beforeEach(() => setLang('es'))
+  afterEach(() => setLang('en'))
+
   const loc = (search: string) => ({ search, pathname: '/app/', hash: '#/otro' })
 
   it('no toca nada sin code, error ni setup_action', () => {

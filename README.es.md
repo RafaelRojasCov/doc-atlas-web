@@ -192,6 +192,16 @@ dominio propio `docs-viewer.rafaelrojas.dev` (configurado en Settings → Pages,
 
 El proyecto de ejemplo vive en [`demo/docs/`](demo/docs/README.md) y es completamente ficticio.
 
+### Traducciones
+
+La interfaz está en **español e inglés**: sigue el idioma del navegador y se cambia con el selector del
+pie de la barra lateral (la elección queda guardada en el navegador).
+
+Los textos viven en `src/i18n/messages/<área>.ts`, un archivo por área con un catálogo `en` y otro `es`.
+Usa `useT()` en los componentes y `tr()` en el resto; no guardes un texto traducido en una constante de
+módulo. Un test (`pnpm test`) falla si falta una clave en un idioma o si difieren sus `{marcadores}`.
+Para añadir un idioma, agrégalo a `Lang`/`LANGS` en `src/i18n/index.ts` y un catálogo a cada archivo de mensajes.
+
 ## Licencia
 
 [MIT](LICENSE)

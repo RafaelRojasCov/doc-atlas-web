@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts'
 import type { ProjectRef } from './index.ts'
 
 /**
@@ -12,7 +13,7 @@ export async function readWorkspace(p: ProjectRef, file: string): Promise<string
 
 export async function writeWorkspace(p: ProjectRef, file: string, contents: string): Promise<string> {
   localStorage.setItem(key(p, file), contents)
-  return 'el almacenamiento del navegador'
+  return tr('source.browserStorage')
 }
 
 /** Save an export as a browser download. */

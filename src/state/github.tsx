@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { tr } from '../i18n/index.ts'
+import { useT } from '../i18n/react.tsx'
 import { GithubLoading, type GithubLoadingPhase } from '../components/GithubLoading.tsx'
 import { GithubRepoPicker } from '../components/GithubRepoPicker.tsx'
 import { GithubWaiting } from '../components/GithubWaiting.tsx'
@@ -11,8 +13,8 @@ import { completeSignIn, signInError } from '../source/github/signIn.ts'
 import { useStore } from './store.tsx'
 
 /** Post-disconnect notice; GithubNotice links the second part to REVOKE_URL. */
-export const DISCONNECTED_LEAD = 'GitHub desconectado. Para revocar el acceso de la App,'
-export const DISCONNECTED_LINK = 've a la configuración de GitHub'
+export const disconnectedLead = () => tr('state.disconnectedLead')
+export const disconnectedLink = () => tr('state.disconnectedLink')
 
 /** `expired`: offer to sign in again · `disconnected`: link to revoke the App on GitHub */
 export type GithubNoticeKind = 'info' | 'expired' | 'disconnected'
@@ -37,12 +39,13 @@ export const useGithub = () => {
 }
 
 export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null; children: ReactNode }) {
+  useT() // re-render on a language switch: stored notices are translated when read
   const { refreshProjects, projects, route, reload } = useStore()
   const [user, setUser] = useState<Session['user'] | null>(null)
   const [busy, setBusy] = useState(() => githubEnabled && oauth?.kind === 'code')
-  const [notice, setNoticeState] = useState<{ text: string; kind: GithubNoticeKind } | null>(() => {
+  const [notice, setNoticeState] = useState<{ text: () => string; kind: GithubNoticeKind } | null>(() => {
     if (!githubEnabled) return null
-    if (oauth?.kind === 'error') return { text: oauth.message, kind: 'info' }
+    if (oauth?.kind === 'error') return { text: () => oauth.message, kind: 'info' }
     return null
   })
   const [picker, setPicker] = useState(false)
@@ -68,7 +71,9 @@ export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null;
     }
   })
 
-  const setNotice = (text: string | null, kind: GithubNoticeKind = 'info') => setNoticeState(text === null ? null : { text, kind })
+  // `text` as a function is translated each time it is read, so the notice follows a language switch
+  const setNotice = (text: string | (() => string) | null, kind: GithubNoticeKind = 'info') =>
+    setNoticeState(text === null ? null : { text: typeof text === 'function' ? text : () => text, kind })
 
   // read the session now and whenever it changes (sign-in, refresh, sign-out, expiry)
   useEffect(() => {
@@ -80,11 +85,11 @@ export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null;
       if (installedReturn.current) {
         installedReturn.current = false
         if (s) setPicker(true)
-        else setNoticeState({ text: 'GitHub App instalada. Pulsa «Entrar con GitHub» para conectarla.', kind: 'info' })
+        else setNoticeState({ text: () => tr('state.installed'), kind: 'info' })
       }
       if (!s) setPicker(false)
       if (s) setNoticeState((n) => (n?.kind === 'expired' ? null : n))
-      else if (hadSession.current && !loggingOut.current) setNoticeState({ text: 'La sesión de GitHub caducó', kind: 'expired' })
+      else if (hadSession.current && !loggingOut.current) setNoticeState({ text: () => tr('state.sessionExpired'), kind: 'expired' })
       hadSession.current = !!s
       setUser(s ? s.user : null)
     }
@@ -186,7 +191,8 @@ export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null;
     setNoticeState((n) => (n?.kind === 'expired' ? n : null))
     if (openGithub('login')) return
     startLogin().catch((e) => {
-      setNotice(`No se pudo iniciar la conexión con GitHub: ${e instanceof Error ? e.message : String(e)}`)
+      const error = e instanceof Error ? e.message : String(e)
+      setNotice(() => tr('state.loginFailed', { error }))
     })
   }, [openGithub])
 
@@ -197,9 +203,10 @@ export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null;
       await disconnectGithub()
       await refreshProjects()
       if (onRepo) location.hash = '#/'
-      setNotice(`${DISCONNECTED_LEAD} ${DISCONNECTED_LINK}.`, 'disconnected')
+      setNotice(() => `${disconnectedLead()} ${disconnectedLink()}.`, 'disconnected')
     } catch (e) {
-      setNotice(`No se pudo desconectar GitHub: ${e instanceof Error ? e.message : String(e)}`)
+      const error = e instanceof Error ? e.message : String(e)
+      setNotice(() => tr('state.logoutFailed', { error }))
     } finally {
       hadSession.current = false
       loggingOut.current = false
@@ -211,7 +218,7 @@ export function GithubProvider({ oauth, children }: { oauth: OAuthReturn | null;
     enabled: githubEnabled,
     user,
     busy,
-    notice: notice?.text ?? null,
+    notice: notice?.text() ?? null,
     noticeKind: notice?.kind ?? null,
     login,
     logout,
