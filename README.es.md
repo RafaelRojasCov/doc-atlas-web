@@ -165,6 +165,11 @@ botón aparece una acción de un clic:
   permisos en sus ajustes y acepta el cambio en https://github.com/settings/installations.
 - El proyecto de ejemplo y las carpetas abiertas en Firefox/Safari no se pueden escribir: usa **Exportar .drawio**.
 
+Los diagramas editados se dibujan en el lienzo, con un interruptor **Ver el original**. Cuando el proyecto
+tiene un archivo `diagrams/<nombre>.drawio` (por ejemplo, tras mergear el pull request), **Recargar** lo
+recoge y el lienzo muestra esa versión; tu edición sin publicar en el navegador tiene prioridad. Los nodos que
+vienen de los documentos conservan su enlace al ID o al documento; las cajas que agregues en draw.io son simples.
+
 No se escribe nada si no pulsas el botón.
 
 ### Clic derecho → Copiar referencia

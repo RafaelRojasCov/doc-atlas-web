@@ -170,6 +170,11 @@ action appears next to the button:
   https://github.com/settings/installations.
 - The sample project and folders opened in Firefox/Safari cannot be written: use **Export .drawio**.
 
+Edited diagrams are drawn on the canvas, with a **Show the original** toggle. When the project has a
+`diagrams/<name>.drawio` file (for instance after the pull request is merged), **Reload** picks it up and the
+canvas shows that version; your own unpublished edit in the browser takes precedence over it. Nodes that came
+from the docs keep their link to the ID or document; boxes you add in draw.io are plain.
+
 Nothing is written unless you click the button.
 
 ### Right-click → Copy reference

@@ -22,6 +22,7 @@ import { StatusBadge } from '../components/chips.tsx'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import { DrawioEditor } from '../components/DrawioEditor.tsx'
 import { fileStem, toDrawio } from '../core/drawio.ts'
+import { drawioToGraph, type ImportedGraph } from '../core/drawioImport.ts'
 import type { GNode, Graph, GraphDir, Positions } from '../core/graph.ts'
 import { canvasSources, graphFor } from '../core/graphs.ts'
 import { autoLayout, groupBoxes, nodeSize } from '../core/layout.ts'
@@ -62,7 +63,10 @@ function CanvasInner() {
   const [dir, setDir] = useState<GraphDir>('LR')
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<AtlasData>>([])
   const [savedAt, setSavedAt] = useState<string | null>(null)
-  const [edited, setEdited] = useState<string | null>(null)
+  // what the browser has stored for this diagram: layout, the draw.io edit, and the edit last published
+  const [stored, setStored] = useState<{ layout: SavedLayout | null; local: string | null; published: string | null } | null>(null)
+  const [imported, setImported] = useState<ImportedGraph | null>(null)
+  const [original, setOriginal] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [drawio, setDrawio] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
@@ -97,36 +101,63 @@ function CanvasInner() {
     [model],
   )
 
-  // load: saved layout from the browser storage, auto layout for anything new
+  // 1) what the browser has stored for this diagram
   useEffect(() => {
-    if (!graph || !project) return
+    setStored(null)
+    if (!project) return
     let cancelled = false
     ;(async () => {
-      const [rawLayout, rawDrawio] = await Promise.all([readWorkspace(project, `layout-${stem}.json`).catch(() => null), readWorkspace(project, `${stem}.drawio`).catch(() => null)])
+      const read = (f: string) => readWorkspace(project, f).catch(() => null)
+      const [rawLayout, rawLocal, rawPublished] = await Promise.all([read(`layout-${stem}.json`), read(`${stem}.drawio`), read(`${stem}.published`)])
       if (cancelled) return
-      let saved: SavedLayout | null = null
+      let layout: SavedLayout | null = null
       try {
-        saved = rawLayout ? JSON.parse(rawLayout) : null
+        layout = rawLayout ? JSON.parse(rawLayout) : null
       } catch {
-        saved = null
+        layout = null
       }
-      const d = saved?.dir ?? graph.dir
-      const pos = { ...autoLayout(graph, d), ...(saved?.positions ?? {}) }
-      setDir(d)
-      setNodes(toNodes(graph, pos, d))
-      setSavedAt(saved ? 'guardada' : null)
-      setEdited(rawDrawio?.trim() ? rawDrawio : null)
-      needsFit.current = true
+      setStored({ layout, local: rawLocal?.trim() ? rawLocal : null, published: rawPublished?.trim() ? rawPublished : null })
     })()
     return () => {
       cancelled = true
     }
-  }, [graph, project, stem, toNodes, setNodes, flow])
+  }, [project, stem])
+
+  // 2) the edited diagram: your unpublished edit wins; otherwise the one in the repo/folder (after a merge it
+  // is the same or newer); otherwise whatever was last saved here
+  const repoXml = model?.drawings.get(stem) ?? null
+  const local = stored?.local ?? null
+  const edited = !stored ? null : local && local !== stored.published ? local : (repoXml ?? local)
+  const editedFrom: 'local' | 'repo' | null = !edited ? null : edited === local ? 'local' : 'repo'
+  const dirty = !!edited && edited !== repoXml
+  useEffect(() => {
+    setImported(null)
+    if (!edited || !graph) return
+    let cancelled = false
+    void drawioToGraph(edited, graph).then((r) => !cancelled && setImported(r))
+    return () => {
+      cancelled = true
+    }
+  }, [edited, graph])
+  const showEdited = !!imported && !original
+  const shown = showEdited ? imported.graph : graph
+
+  // 3) the nodes: positions from the edit, or the saved/auto layout of the original
+  useEffect(() => {
+    if (!shown || !stored) return
+    const saved = showEdited ? null : stored.layout
+    const d = saved?.dir ?? shown.dir
+    const pos = showEdited && imported ? imported.positions : { ...autoLayout(shown, d), ...(saved?.positions ?? {}) }
+    setDir(d)
+    setNodes(toNodes(shown, pos, d))
+    setSavedAt(saved ? 'guardada' : null)
+    needsFit.current = true
+  }, [shown, showEdited, imported, stored, toNodes, setNodes])
 
   const positions = (): Positions => Object.fromEntries(nodes.filter((n) => n.type === 'atlas').map((n) => [n.id, { x: Math.round(n.position.x), y: Math.round(n.position.y) }]))
 
   const persist = (pos: Positions, d: GraphDir) => {
-    if (!project) return
+    if (!project || showEdited) return // layouts belong to the original diagram
     window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(async () => {
       try {
@@ -139,18 +170,18 @@ function CanvasInner() {
   }
 
   const relayout = (d: GraphDir) => {
-    if (!graph) return
-    const pos = autoLayout(graph, d)
+    if (!shown) return
+    const pos = autoLayout(shown, d)
     setDir(d)
-    setNodes(toNodes(graph, pos, d))
+    setNodes(toNodes(shown, pos, d))
     persist(pos, d)
     needsFit.current = true
   }
 
   const groups: Node<GroupData>[] = useMemo(() => {
-    if (!graph?.groups.length) return []
+    if (!shown?.groups.length) return []
     const pos = Object.fromEntries(nodes.map((n) => [n.id, n.position]))
-    return groupBoxes(graph, pos).map((b) => ({
+    return groupBoxes(shown, pos).map((b) => ({
       id: `group:${b.id}`,
       type: 'frame',
       position: { x: b.x, y: b.y },
@@ -163,12 +194,12 @@ function CanvasInner() {
       focusable: false,
       zIndex: -1,
     }))
-  }, [graph, nodes, dir])
+  }, [shown, nodes, dir])
 
-  const groupIds = useMemo(() => new Set(graph?.groups.map((g) => g.id) ?? []), [graph])
+  const groupIds = useMemo(() => new Set(shown?.groups.map((g) => g.id) ?? []), [shown])
   const edges: Edge[] = useMemo(
     () =>
-      (graph?.edges ?? []).map((e) => ({
+      (shown?.edges ?? []).map((e) => ({
         id: e.id,
         source: groupIds.has(e.source) ? `group:${e.source}` : e.source,
         target: groupIds.has(e.target) ? `group:${e.target}` : e.target,
@@ -180,7 +211,7 @@ function CanvasInner() {
         labelBgPadding: [4, 2] as [number, number],
         labelBgBorderRadius: 4,
       })),
-    [graph, groupIds],
+    [shown, groupIds],
   )
 
   if (!model) return null
@@ -188,13 +219,20 @@ function CanvasInner() {
   const where = t('canvas.where')
 
   const exportFile = async () => {
-    if (!graph) return
-    const out = await saveAs(`${stem}.drawio`, toDrawio(graph, positions()))
+    if (!shown) return
+    const out = await saveAs(`${stem}.drawio`, toDrawio(shown, positions()))
     if (out) setMsg(t('canvas.exported', { out }))
   }
 
   const target = saveTarget(project, githubEnabled)
   // one action for an edited diagram: write it to the opened folder, or propose it as a pull request
+  // remember which edit left the browser: once the repo has a file, it (not an older local copy) is what to show
+  const markPublished = async (xml: string) => {
+    if (!project) return
+    await writeWorkspace(project, `${stem}.drawio`, xml)
+    await writeWorkspace(project, `${stem}.published`, xml)
+    setStored((s) => (s ? { ...s, local: xml, published: xml } : s))
+  }
   const publishEdit = async () => {
     if (!edited || !project || !target || !graph) return
     setActing(true)
@@ -203,9 +241,11 @@ function CanvasInner() {
     try {
       if (target === 'folder') {
         const r = await saveToFolder(project, stem, edited)
+        await markPublished(edited)
         setMsg(t(r.created ? 'canvas.folderCreated' : 'canvas.folderUpdated', { path: r.path }))
       } else {
         const r = await proposePullRequest(project, stem, edited, graph.title)
+        await markPublished(edited)
         setMsg(t('canvas.prDone', { n: r.number }))
         setMsgLink(r.url)
       }
@@ -223,7 +263,7 @@ function CanvasInner() {
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold">{graph?.title ?? t('canvas.fallbackTitle')}</div>
           <div className="truncate text-[0.7rem] text-zinc-500">
-            {t('canvas.counts', { source: graph?.source ?? '', nodes: graph?.nodes.length ?? 0, edges: graph?.edges.length ?? 0 })}
+            {t('canvas.counts', { source: graph?.source ?? '', nodes: shown?.nodes.length ?? 0, edges: shown?.edges.length ?? 0 })}
           </div>
         </div>
         <select
@@ -264,7 +304,7 @@ function CanvasInner() {
           <ToolButton primary onClick={() => graph && setDrawio(edited ?? toDrawio(graph, positions()))} title={edited ? t('canvas.openEditedTitle') : t('canvas.openCurrentTitle')}>
             <PenTool size={14} /> {edited ? t('canvas.openEdited') : t('canvas.open')}
           </ToolButton>
-          {edited && target && (
+          {dirty && target && (
             <ToolButton primary disabled={acting} onClick={publishEdit} title={t(target === 'folder' ? 'canvas.toFolderTitle' : 'canvas.prTitle')}>
               {acting ? <Loader2 size={14} className="animate-spin" /> : target === 'folder' ? <Save size={14} /> : <GitPullRequest size={14} />}{' '}
               {t(target === 'folder' ? 'canvas.toFolder' : 'canvas.pr')}
@@ -276,6 +316,17 @@ function CanvasInner() {
         <span>{t('canvas.hint')}</span>
         <span>{savedAt ? (savedAt === 'guardada' ? t('canvas.layoutSaved', { where }) : t('canvas.layoutSavedAt', { time: savedAt, where })) : t('canvas.layoutAuto', { where })}</span>
         {edited && (
+          <span className="rounded bg-violet-500/10 px-1.5 py-0.5 text-violet-600 dark:text-violet-300">
+            {editedFrom === 'repo' ? t('canvas.editedRepo', { file: `diagrams/${stem}.drawio` }) : t('canvas.editedLocal')}
+          </span>
+        )}
+        {imported && (
+          <button className="text-violet-500 hover:underline" onClick={() => setOriginal((o) => !o)}>
+            {original ? t('canvas.showEdited') : t('canvas.showOriginal')}
+          </button>
+        )}
+        {edited && !imported && <span className="text-amber-600 dark:text-amber-400">{t('canvas.editedUnreadable')}</span>}
+        {editedFrom === 'local' && (
           <button
             className="text-violet-500 hover:underline"
             onClick={() => setConfirmDiscard(true)}
@@ -293,7 +344,8 @@ function CanvasInner() {
             setConfirmDiscard(false)
             if (!project) return
             await writeWorkspace(project, `${stem}.drawio`, '')
-            setEdited(null)
+            await writeWorkspace(project, `${stem}.published`, '')
+            setStored((s) => (s ? { ...s, local: null, published: null } : s))
           }}
         >
           <p>{t('canvas.discardBody')}</p>
@@ -344,7 +396,8 @@ function CanvasInner() {
           savedTo={t('canvas.savedTo', { where, file: `${stem}.drawio` })}
           onSave={async (xml) => {
             await writeWorkspace(project, `${stem}.drawio`, xml)
-            setEdited(xml)
+            setOriginal(false)
+            setStored((s) => (s ? { ...s, local: xml } : s))
           }}
           onClose={() => setDrawio(null)}
         />

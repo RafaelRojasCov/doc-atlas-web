@@ -1,3 +1,4 @@
+import { DIAGRAMS_DIR } from '../core/drawio.ts'
 import { tr } from '../i18n/index.ts'
 import { idbGet } from './db.ts'
 import { github } from './github/api.ts'
@@ -10,7 +11,6 @@ import type { ProjectRef } from './index.ts'
  * - local folder (File System Access API): `diagrams/<stem>.drawio` inside the docs folder
  * - GitHub repo: the same file on a new branch + a pull request against the default branch
  */
-export const DIAGRAMS_DIR = 'diagrams'
 
 export type SaveTarget = 'folder' | 'pull-request'
 

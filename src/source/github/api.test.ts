@@ -66,7 +66,7 @@ const raw = (o: Partial<{ full_name: string }> = {}) => ({
 const repo: GhRepo = { fullName: 'o/r', private: false, defaultBranch: 'main', pushedAt: '', description: null }
 
 describe('docsEntries', () => {
-  it('solo deja los .md bajo docs/ sin segmentos ocultos', () => {
+  it('deja los .md bajo docs/ y los .drawio de docs/diagrams/, sin segmentos ocultos', () => {
     const entries = [
       { path: 'docs/product/PRD.md', type: 'blob', sha: 's1' },
       { path: 'docs/.github/x.md', type: 'blob', sha: 's2' },
@@ -74,8 +74,13 @@ describe('docsEntries', () => {
       { path: 'docs/img.png', type: 'blob', sha: 's4' },
       { path: 'README.md', type: 'blob', sha: 's5' },
       { path: 'docs/adr', type: 'tree', sha: 's6' },
+      { path: 'docs/diagrams/modules.drawio', type: 'blob', sha: 's7' },
+      { path: 'docs/other/x.drawio', type: 'blob', sha: 's8' },
     ]
-    expect(docsEntries(entries)).toEqual([{ path: 'product/PRD.md', sha: 's1' }])
+    expect(docsEntries(entries)).toEqual([
+      { path: 'product/PRD.md', sha: 's1' },
+      { path: 'diagrams/modules.drawio', sha: 's7' },
+    ])
   })
 })
 

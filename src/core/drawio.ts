@@ -1,7 +1,7 @@
 import type { GNode, Graph, Positions } from './graph.ts'
 import { groupBoxes, nodeSize } from './layout.ts'
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\n/g, '&#10;')
+export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\n/g, '&#10;')
 const html = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')
 
 /** Mix a #rrggbb color with white (t = share of white). */
@@ -34,7 +34,7 @@ function nodeStyle(n: GNode): string {
   }
 }
 
-function nodeLabel(n: GNode): string {
+export function nodeLabel(n: GNode): string {
   const title = n.shape === 'person' ? `👤 ${n.label}` : n.label
   const sub = n.sub ? `<br><font style="font-size:10px" color="#52525b">${html(n.sub)}</font>` : ''
   return `<b>${html(title)}</b>${sub}`
@@ -73,6 +73,10 @@ export function toDrawio(g: Graph, pos: Positions): string {
   const name = esc(g.title)
   return `<mxfile host="Doc Atlas" agent="Doc Atlas"><diagram id="doc-atlas" name="${name}"><mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0"><root>${cells.join('')}</root></mxGraphModel></diagram></mxfile>`
 }
+
+/** Where an edited diagram lives under the docs folder: `diagrams/<stem>.drawio`. */
+export const DIAGRAMS_DIR = 'diagrams'
+export const isDrawingPath = (relPath: string) => /^diagrams\/[^/]+\.drawio$/.test(relPath)
 
 /** File-system friendly name for a graph key. */
 export function fileStem(key: string): string {

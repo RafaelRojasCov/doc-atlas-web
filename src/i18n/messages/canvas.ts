@@ -1,5 +1,10 @@
 export default {
   es: {
+    'canvas.editedRepo': 'Versión editada del proyecto ({file})',
+    'canvas.editedLocal': 'Versión editada en este navegador',
+    'canvas.showOriginal': 'Ver el original',
+    'canvas.showEdited': 'Ver la versión editada',
+    'canvas.editedUnreadable': 'No se pudo leer el diagrama editado; se muestra el original.',
     'canvas.pr': 'Crear pull request',
     'canvas.prTitle': 'Sube el diagrama editado a una rama nueva y abre un pull request',
     'canvas.prDone': 'Pull request #{n} creado',
@@ -40,6 +45,11 @@ export default {
     'canvas.idDefRef': 'definición del ID',
   },
   en: {
+    'canvas.editedRepo': 'Edited version from the project ({file})',
+    'canvas.editedLocal': 'Edited version in this browser',
+    'canvas.showOriginal': 'Show the original',
+    'canvas.showEdited': 'Show the edited version',
+    'canvas.editedUnreadable': 'The edited diagram could not be read; showing the original.',
     'canvas.pr': 'Create pull request',
     'canvas.prTitle': 'Pushes the edited diagram to a new branch and opens a pull request',
     'canvas.prDone': 'Pull request #{n} created',

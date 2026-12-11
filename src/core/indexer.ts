@@ -1,4 +1,5 @@
 import { tr } from '../i18n/index.ts'
+import { isDrawingPath } from './drawio.ts'
 import {
   buildFamilies,
   buildIdRegex,
@@ -426,6 +427,7 @@ export function buildModel(name: string, files: DocFile[]): ProjectModel {
     families,
     glossary,
     diagrams: parsed.flatMap((p) => p.doc.diagrams),
+    drawings: new Map(files.filter((f) => isDrawingPath(f.path)).map((f) => [f.path.slice('diagrams/'.length, -'.drawio'.length), f.text])),
     idRegex,
   }
 }

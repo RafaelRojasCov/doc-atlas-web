@@ -111,5 +111,7 @@ export interface ProjectModel {
   families: Map<string, FamilyInfo>
   glossary: Map<string, GlossaryTerm>
   diagrams: Diagram[]
+  /** edited diagrams stored next to the docs (`diagrams/<stem>.drawio`), by stem */
+  drawings: Map<string, string>
   idRegex: RegExp
 }

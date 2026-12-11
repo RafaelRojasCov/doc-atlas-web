@@ -1,3 +1,4 @@
+import { isDrawingPath } from '../core/drawio.ts'
 import type { DocFile } from '../core/types.ts'
 import { getLang, tr } from '../i18n/index.ts'
 import { idbDelete, idbGet, idbGetAll, idbPut } from './db.ts'
@@ -127,7 +128,7 @@ async function readTree(dir: FileSystemDirectoryHandle): Promise<DocFile[]> {
     for await (const entry of d.values()) {
       if (skip(entry.name)) continue
       if (entry.kind === 'directory') await walk(entry as FileSystemDirectoryHandle, `${prefix}${entry.name}/`)
-      else if (entry.name.endsWith('.md')) out.push({ path: `${prefix}${entry.name}`, text: await (await (entry as FileSystemFileHandle).getFile()).text() })
+      else if (entry.name.endsWith('.md') || (entry.name.endsWith('.drawio') && prefix === 'diagrams/')) out.push({ path: `${prefix}${entry.name}`, text: await (await (entry as FileSystemFileHandle).getFile()).text() })
     }
   }
   await walk(base, '')
@@ -167,15 +168,16 @@ export async function pickDirectory(): Promise<ProjectRef | null> {
 
 /** Other browsers: `<input webkitdirectory>` file list → in-memory project. */
 export async function addProjectFromFiles(files: FileList): Promise<ProjectRef | null> {
-  const md = [...files].filter((f) => f.name.endsWith('.md') && !f.webkitRelativePath.split('/').some(skip))
-  if (!md.length) return null
+  const md = [...files].filter((f) => (f.name.endsWith('.md') || f.name.endsWith('.drawio')) && !f.webkitRelativePath.split('/').some(skip))
+  if (!md.some((f) => f.name.endsWith('.md'))) return null
   const top = md[0].webkitRelativePath.split('/')[0]
   const hasDocs = md.some((f) => f.webkitRelativePath.split('/')[1] === 'docs')
   const strip = hasDocs ? `${top}/docs/` : `${top}/`
   const out: DocFile[] = []
   for (const f of md) {
     if (!f.webkitRelativePath.startsWith(strip)) continue
-    out.push({ path: f.webkitRelativePath.slice(strip.length), text: await f.text() })
+    const path = f.webkitRelativePath.slice(strip.length)
+    if (f.name.endsWith('.md') || isDrawingPath(path)) out.push({ path, text: await f.text() })
   }
   memory.delete(top)
   const name = await freeName(top)
